@@ -1330,6 +1330,11 @@ async function ensureRelationalSchema() {
       -- server-side dalla sessione autenticata, mai da input client.
       ALTER TABLE sales_requests ADD COLUMN IF NOT EXISTS reseller_id TEXT DEFAULT '';
       CREATE INDEX IF NOT EXISTS sales_requests_reseller_idx ON sales_requests (reseller_id) WHERE reseller_id != '';
+      -- Tipo di scheda (novembre 2026): 'rivenditore' = un nostro rivenditore,
+      -- con la sua pagina in Richieste → Rivenditori; vuoto o NULL = cliente.
+      -- Diverso da reseller_id (cliente passato a un account rivenditore).
+      ALTER TABLE sales_requests ADD COLUMN IF NOT EXISTS customer_type TEXT;
+      CREATE INDEX IF NOT EXISTS sales_requests_customer_type_idx ON sales_requests (customer_type) WHERE customer_type = 'rivenditore';
       CREATE INDEX IF NOT EXISTS sales_requests_fts_idx ON sales_requests
         USING gin(to_tsvector('italian',
           coalesce(first_name,'') || ' ' || coalesce(last_name,'') || ' ' ||
@@ -1859,6 +1864,9 @@ function dbRowToSalesRequest(row) {
     whatsappThreadId: row.whatsapp_thread_id || null,
     requestedHeight: row.requested_height || "",
     resellerId: row.reseller_id || "",
+    customerType: normalizeSalesRequestCustomerType(row.customer_type),
+    // Solo nell'elenco dei rivenditori: preventivi archiviati nella cartella.
+    ...(row.quote_count != null ? { quoteCount: Number(row.quote_count) || 0, lastQuoteAt: row.last_quote_at || null } : {}),
     linkedOrderId: row.linked_order_id || "",
     convertedAt: row.converted_at || null,
     staleRemindedAt: row.stale_reminded_at || null,
@@ -2064,7 +2072,9 @@ async function getSalesRequestsStatsFromDb(pool, shadowCte, { force = false } = 
           AND COALESCE(sd.received_at, sr.created_at) <= NOW() - INTERVAL '5 days'
       )::int AS stale_count
     FROM sales_requests sr
-    LEFT JOIN shadow_dates sd ON sd.sr_id = sr.id`);
+    LEFT JOIN shadow_dates sd ON sd.sr_id = sr.id
+    -- Fasi e conteggi di Richieste riguardano i clienti: i rivenditori hanno la loro scheda.
+    WHERE coalesce(sr.customer_type,'') <> 'rivenditore'`);
   const sr = statsRes.rows[0] || {};
   const stats = {
     total: sr.total ?? 0,
@@ -2095,7 +2105,7 @@ async function getSalesRequestsStatsFromDb(pool, shadowCte, { force = false } = 
  * CRM server-side search con FTS, filtri e paginazione.
  * Usato da GET /api/sales/requests.
  */
-async function searchSalesRequestsFromDb({ id = "", q = "", status = "", assignment = "", source = "", service = "", contactState = "", dateFrom = "", dateTo = "", resellerId = "", resellerAssigned = false, stale = false, sort = "recent", page = 1, limit = 50, includeStats = true } = {}) {
+async function searchSalesRequestsFromDb({ id = "", q = "", status = "", assignment = "", source = "", service = "", contactState = "", dateFrom = "", dateTo = "", resellerId = "", resellerAssigned = false, customerType = "", stale = false, sort = "recent", page = 1, limit = 50, includeStats = true } = {}) {
   // Nessun Postgres collegato (es. preview locale senza DATABASE_URL): la ricerca CRM
   // è Postgres-only, non c'è fallback sul blob JSON. `dbUnavailable` permette al client
   // di distinguere "davvero zero risultati" da "qui il CRM proprio non è consultabile",
@@ -2221,6 +2231,15 @@ async function searchSalesRequestsFromDb({ id = "", q = "", status = "", assignm
     // un rivenditore, non a uno specifico — nessun parametro, solo IS NOT NULL.
     where.push(`(reseller_id IS NOT NULL AND reseller_id != '')`);
   }
+  // Richieste → schede Clienti / Rivenditori. Senza il parametro (ricerca
+  // generale, scelta della cartella del preventivo) si cerca tra tutti.
+  const dealersOnly = !requestedId && customerType === "rivenditore";
+  const clientsOnly = !requestedId && customerType === "cliente";
+  if (dealersOnly) {
+    where.push(`customer_type = 'rivenditore'`);
+  } else if (clientsOnly) {
+    where.push(`coalesce(customer_type,'') <> 'rivenditore'`);
+  }
   // Banner urgenza: richieste ancora "nuove", non collegate a un ordine, ferme
   // da 5+ giorni — stessa definizione del conteggio stale_count più sotto.
   if (!requestedId && stale) {
@@ -2234,7 +2253,7 @@ async function searchSalesRequestsFromDb({ id = "", q = "", status = "", assignm
   // CRM v2: il where va ribattezzato con prefisso "sr." per il join con shadow
   const whereSrPrefixed = where.length
     ? ` WHERE ${where.join(" AND ")
-        .replace(/\b(id|first_name|last_name|email|phone|status|assignment|source|note|company|city|created_at|reseller_id)\b/g, "sr.$1")}`
+        .replace(/\b(id|first_name|last_name|email|phone|status|assignment|source|note|company|city|created_at|reseller_id|customer_type)\b/g, "sr.$1")}`
     : "";
   const offset = (Math.max(1, Number(page) || 1) - 1) * (Number(limit) || 50);
   const limitN = Math.min(200, Math.max(1, Number(limit) || 50));
@@ -2313,7 +2332,24 @@ async function searchSalesRequestsFromDb({ id = "", q = "", status = "", assignm
         params,
       ),
       pool.query(
-        `${SHADOW_CTE}
+        dealersOnly
+          // Rivenditori: anagrafica in ordine di nome, con i preventivi
+          // archiviati nella cartella (numeri distinti, ultimo salvataggio).
+          ? `${SHADOW_CTE}
+         SELECT sr.*,
+                COALESCE(sd.received_at, sr.created_at) AS created_at,
+                qs.quote_count, qs.last_quote_at
+         FROM sales_requests sr
+         LEFT JOIN shadow_dates sd ON sd.sr_id = sr.id
+         LEFT JOIN LATERAL (
+           SELECT COUNT(DISTINCT q.number)::int AS quote_count, MAX(q.created_at) AS last_quote_at
+           FROM sales_quotes q WHERE q.request_id = sr.id
+         ) qs ON TRUE
+         ${whereWithSd}
+         ORDER BY lower(coalesce(nullif(trim(sr.company),''), nullif(trim(sr.first_name),''), sr.last_name, '')) ASC,
+           sr.created_at DESC NULLS LAST
+         LIMIT ${limitN} OFFSET ${offset}`
+          : `${SHADOW_CTE}
          SELECT sr.*,
                 COALESCE(sd.received_at, sr.created_at) AS created_at
          FROM sales_requests sr
@@ -2332,7 +2368,9 @@ async function searchSalesRequestsFromDb({ id = "", q = "", status = "", assignm
     const total = parseInt(countRes.rows[0]?.total || "0", 10);
     // A cached global count can precede an import. Refresh it when the
     // unfiltered list proves that the cached snapshot is out of date.
-    const freshStats = stats && !where.length && Number(stats.total) !== total
+    // I conteggi escludono i rivenditori: si confrontano con l'elenco dei soli
+    // clienti senza altri filtri.
+    const freshStats = stats && clientsOnly && where.length === 1 && Number(stats.total) !== total
       ? await withOperationTimeout(getSalesRequestsStatsFromDb(pool, SHADOW_CTE, { force: true }), DB_OPERATION_TIMEOUT_MS, "crm_stats_refresh")
       : stats;
     return {
@@ -2389,6 +2427,7 @@ async function getSalesRequestPipelineFromDb({ limit = 20 } = {}) {
       WITH bucketed AS (
         SELECT sr.*, (${bucketExpr}) AS _bucket
         FROM sales_requests sr
+        WHERE coalesce(sr.customer_type,'') <> 'rivenditore'
       ),
       counts AS (
         SELECT
@@ -2715,15 +2754,17 @@ async function upsertSalesRequestToDb(request, userId = null, opts = {}) {
         company, job_type, surface, sqm, note,
         status, assignment, first_contact_by, first_contact_at, quoted_at,
         source, source_row_number, attachments, whatsapp_thread_id,
-        requested_height, reseller_id, linked_order_id, converted_at, stale_reminded_at, created_at, updated_at
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,COALESCE($31::timestamptz,NOW()),NOW())
+        requested_height, reseller_id, linked_order_id, converted_at, stale_reminded_at, created_at, updated_at,
+        customer_type
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,COALESCE($31::timestamptz,NOW()),NOW(),$32)
       ON CONFLICT (id) DO UPDATE SET
         first_name=EXCLUDED.first_name, last_name=EXCLUDED.last_name,
         email=EXCLUDED.email, phone=EXCLUDED.phone,
         city=EXCLUDED.city, address=EXCLUDED.address,
         postal_code=EXCLUDED.postal_code, province_code=EXCLUDED.province_code,
         province=EXCLUDED.province, country_code=EXCLUDED.country_code,
-        company=EXCLUDED.company, job_type=EXCLUDED.job_type,
+        -- Azienda: cambia solo se il record la porta (NULL = invariata).
+        company=COALESCE(EXCLUDED.company, sales_requests.company), job_type=EXCLUDED.job_type,
         surface=EXCLUDED.surface, sqm=EXCLUDED.sqm, note=EXCLUDED.note,
         status=EXCLUDED.status, assignment=EXCLUDED.assignment,
         first_contact_by=EXCLUDED.first_contact_by, first_contact_at=EXCLUDED.first_contact_at,
@@ -2741,6 +2782,8 @@ async function upsertSalesRequestToDb(request, userId = null, opts = {}) {
         linked_order_id=CASE WHEN EXCLUDED.linked_order_id != '' THEN EXCLUDED.linked_order_id ELSE sales_requests.linked_order_id END,
         converted_at=COALESCE(EXCLUDED.converted_at, sales_requests.converted_at),
         stale_reminded_at=COALESCE(EXCLUDED.stale_reminded_at, sales_requests.stale_reminded_at),
+        -- Tipo cliente/rivenditore: cambia solo se il record lo porta (NULL = invariato).
+        customer_type=COALESCE(EXCLUDED.customer_type, sales_requests.customer_type),
         -- Correggi created_at se in PG è più recente dell'originale (fix import bulk)
         created_at=LEAST(sales_requests.created_at, EXCLUDED.created_at),
         updated_at=NOW()
@@ -2751,7 +2794,7 @@ async function upsertSalesRequestToDb(request, userId = null, opts = {}) {
       String(request.city || ""), String(request.address || ""),
       String(request.postalCode || ""), String(request.provinceCode || ""),
       String(request.province || ""), String(request.countryCode || "IT"),
-      String(request.company || ""),
+      request.company === undefined ? null : String(request.company || ""),
       String(request.service || request.jobType || ""), String(request.surface || ""),
       request.sqm != null ? Number(request.sqm) : null,
       String(request.note || ""),
@@ -2771,6 +2814,7 @@ async function upsertSalesRequestToDb(request, userId = null, opts = {}) {
       request.convertedAt ? new Date(String(request.convertedAt)).toISOString() : null,
       request.staleRemindedAt ? new Date(String(request.staleRemindedAt)).toISOString() : null,
       request.createdAt ? new Date(String(request.createdAt)).toISOString() : null,
+      request.customerType === undefined ? null : normalizeSalesRequestCustomerType(request.customerType),
     ]);
     // Scrivi audit_log se ci sono cambiamenti nei campi chiave
     const isNew = !existingRow;
@@ -9129,6 +9173,11 @@ function normalizeSalesRequestService(value = "") {
   return "";
 }
 
+// Tipo di scheda: "rivenditore" oppure "" (cliente).
+function normalizeSalesRequestCustomerType(value = "") {
+  return String(value || "").trim().toLowerCase() === "rivenditore" ? "rivenditore" : "";
+}
+
 function normalizeSalesRequestHeight(value = "") {
   const raw = String(value ?? "").trim().replace(/\s+/g, " ");
   if (!raw) return "";
@@ -10268,7 +10317,8 @@ async function applySalesRequestAutomationOnSave({ existingRequest = null, reque
   const mode = ["email", "whatsapp"].includes(SALES_REQUEST_AUTOMATION_MODE)
     ? SALES_REQUEST_AUTOMATION_MODE
     : "none";
-  if (!assignmentChanged || alreadySent) {
+  // A un nostro rivenditore non parte il messaggio automatico di primo contatto.
+  if (!assignmentChanged || alreadySent || normalized.customerType === "rivenditore") {
     return {
       record: normalized,
       automation: { action: "none" },
@@ -11268,6 +11318,9 @@ function enqueueSalesRequestsGoogleSheetSync(config = {}, records = []) {
     if (getGoogleSheetRequestRecordKey(record)) return false;
     const src = String(record.source || "").toLowerCase();
     if (src === "google-sheets") return false;
+    // I nostri rivenditori non sono contatti da lavorare: niente riga nuova
+    // nel foglio delle richieste.
+    if (record.customerType === "rivenditore") return false;
     return Boolean((record.email || record.phone) && (record.name || record.surname));
   });
   const queueRecords = [...googleRecords, ...orphanRecords];
@@ -11472,6 +11525,10 @@ function normalizeSalesRequestRecord(item = {}) {
     firstContactAt: normalizeIsoDateTime(item.firstContactAt || item.firstContact?.at || ""),
     quotedAt: normalizeIsoDateTime(item.quotedAt || ""),
     resellerId: String(item.resellerId || "").trim(),
+    ...(item.company !== undefined ? { company: String(item.company || "").trim() } : {}),
+    // Solo se arriva: un record senza il campo (vecchie copie, import) non
+    // deve riportare un rivenditore tra i clienti (vedi upsertSalesRequestToDb).
+    ...(item.customerType !== undefined ? { customerType: normalizeSalesRequestCustomerType(item.customerType) } : {}),
     createdAt: String(item.createdAt || new Date().toISOString()),
     updatedAt: String(item.updatedAt || new Date().toISOString()),
   };
@@ -18442,8 +18499,11 @@ async function handleApi(req, res, url) {
     // Filtro "Rivenditori" del CRM ufficio (qualunque rivenditore) — ignorato
     // se resellerId è già impostato (rivenditore che guarda solo le proprie).
 	  const resellerAssigned = currentUser.role === "office" && url.searchParams.get("resellerAssigned") === "1";
+    // Schede Clienti / Rivenditori di Richieste (solo ufficio).
+    const customerTypeParam = String(url.searchParams.get("customerType") || "").trim();
+    const customerType = currentUser.role === "office" && ["cliente", "rivenditore"].includes(customerTypeParam) ? customerTypeParam : "";
 	  try {
-	    const result = await searchSalesRequestsFromDb({ id, q, status, assignment, source, service, contactState, dateFrom, dateTo, resellerId, resellerAssigned, stale, sort, page, limit, includeStats });
+	    const result = await searchSalesRequestsFromDb({ id, q, status, assignment, source, service, contactState, dateFrom, dateTo, resellerId, resellerAssigned, customerType, stale, sort, page, limit, includeStats });
 	    return sendJson(res, 200, result);
     } catch (err) {
       return sendJson(res, 500, { error: String(err?.message || "search_failed") });

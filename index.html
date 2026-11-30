@@ -19,8 +19,8 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;800&family=JetBrains+Mono:wght@400&display=swap"
       rel="stylesheet"
     />
-    <link rel="preload" href="./styles.css?v=20261111-richieste-stati" as="style" />
-    <link rel="stylesheet" href="./styles.css?v=20261111-richieste-stati" />
+    <link rel="preload" href="./styles.css?v=20261130-rivenditori" as="style" />
+    <link rel="stylesheet" href="./styles.css?v=20261130-rivenditori" />
   </head>
   <body>
     <div id="shell-launch" class="shell-launch" aria-hidden="true">
@@ -615,6 +615,11 @@
               </details>
             </div>
           </div>
+          <!-- Clienti e nostri rivenditori: stesse schede, elenchi separati -->
+          <nav class="view-tabs srq-segments" id="sales-request-segments" role="tablist" aria-label="Clienti o rivenditori">
+            <button type="button" role="tab" class="view-tab is-active" aria-selected="true" data-action="set-crm-segment" data-value="clienti">Clienti</button>
+            <button type="button" role="tab" class="view-tab" aria-selected="false" data-action="set-crm-segment" data-value="rivenditori">Rivenditori</button>
+          </nav>
           <div id="lead-intake-alert" class="lead-intake-alert" role="alert" hidden></div>
           <div class="crm-drawer-backdrop" data-action="close-crm-detail" aria-hidden="true"></div>
           <div class="dashboard-grid sales-dashboard-grid">
@@ -672,11 +677,14 @@
                   <div id="sales-request-detail-meta" class="sales-request-detail-meta"></div>
                 </div>
                 <div class="inline-actions">
+                  <!-- Solo per una scheda nuova: le altre si salvano da sole a ogni modifica. -->
+                  <button id="sales-request-create-button" class="primary-button small-button" type="submit" form="sales-request-form" hidden>Salva</button>
                   <button id="sales-request-use-generator-button" class="primary-button small-button" type="button">Fai preventivo</button>
                   <details class="action-overflow srq-more">
                     <summary class="ghost-button small-button" aria-label="Altre azioni" title="Altre azioni">⋯</summary>
                     <div class="action-overflow-menu">
                       <button id="sales-request-vcard-button" class="ghost-button small-button" type="button">📇 Salva in rubrica</button>
+                      <button id="sales-request-move-type-button" class="ghost-button small-button" type="button" data-action="crm-toggle-customer-type">Sposta tra i rivenditori</button>
                       <button id="sales-request-delete-button" class="ghost-button small-button srq-danger" type="button">Elimina richiesta</button>
                     </div>
                   </details>
@@ -773,6 +781,17 @@
                   <div class="crm-detail-section field-full">
                     <p class="crm-detail-section-label">Anagrafica cliente</p>
                     <div class="crm-detail-section-grid">
+                      <label class="field">
+                        <span>Tipo</span>
+                        <select class="text-input" name="customerType">
+                          <option value="">Cliente</option>
+                          <option value="rivenditore">Rivenditore</option>
+                        </select>
+                      </label>
+                      <label class="field">
+                        <span>Azienda / ragione sociale</span>
+                        <input class="text-input" name="company" placeholder="—" />
+                      </label>
                       <label class="field">
                         <span>Nome</span>
                         <input class="text-input" name="name" placeholder="—" />
@@ -2835,7 +2854,7 @@
     </dialog>
 
     <script src="./shipping-tariffs.js"></script>
-    <script src="./vendor/signature_pad.umd.min.js?v=20261111-richieste-stati" defer></script>
-    <script src="./app.js?v=20261111-richieste-stati" type="module"></script>
+    <script src="./vendor/signature_pad.umd.min.js?v=20261130-rivenditori" defer></script>
+    <script src="./app.js?v=20261130-rivenditori" type="module"></script>
   </body>
 </html>

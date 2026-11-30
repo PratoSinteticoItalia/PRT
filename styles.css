@@ -31161,3 +31161,64 @@ html[data-palette="chiaro"] .sidebar :is(.sidebar-section, .sidebar-divider-line
 #sales-requests .crm-stage-caption { display: block; margin-top: 2px; color: var(--crm-stage); font-size: 12px; font-weight: 600; }
 #crm-v2-status-popover-portal .crm-status-popover { position: static; width: 216px; max-height: min(360px, var(--crm-menu-height)); overflow-y: auto; }
 button.crm-status-popover-item { width: 100%; text-align: left; font: inherit; border: 0; background: transparent; color: inherit; }
+
+/* ── Richieste → Rivenditori (novembre 2026) ────────────────────────────
+   Stessa pagina, elenco a parte: niente fasi, filtri della pipeline,
+   selezione multipla o avviso delle richieste ferme. La scheda di un
+   rivenditore non ha stato, primo contatto né assegnazione. */
+#sales-requests .srq-segments { margin-bottom: 14px; }
+#sales-requests.is-dealers .sales-request-workflow,
+#sales-requests.is-dealers .sales-request-insights,
+#sales-requests.is-dealers #sales-request-assignment-filter,
+#sales-requests.is-dealers #sales-request-status-filter,
+#sales-requests.is-dealers .sales-request-sort-row,
+#sales-requests.is-dealers .sales-request-toolbar,
+#sales-requests.is-dealers .sales-request-stale-banner,
+#sales-requests.is-dealers .sales-request-bulk-bar,
+#sales-requests.is-dealers .lead-intake-alert { display: none !important; }
+#sales-requests.is-dealers .srq-toolbar .search-field { flex: 1 1 auto; max-width: none; }
+
+#sales-requests #sales-requests-list .sales-request-card.crm-row.crm-dealer-row {
+  display: grid !important;
+  /* La colonna dell'elenco è stretta: preventivi sotto il nome. */
+  grid-template-columns: 34px minmax(0, 1fr) auto !important;
+  grid-template-areas: "avatar main action" "avatar quotes action" !important;
+  align-items: center !important;
+  column-gap: 12px !important;
+  row-gap: 2px !important;
+  padding: 11px 14px !important;
+}
+#sales-requests #sales-requests-list .sales-request-card.crm-dealer-row::after { content: none !important; }
+#sales-requests .crm-dealer-row .crm-dealer-avatar {
+  grid-area: avatar;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 9px;
+  background: var(--brand-soft, #e8f2ec); color: var(--brand-strong, #276647);
+  font-size: 12px; font-weight: 700; letter-spacing: .02em;
+}
+#sales-requests .crm-dealer-row .crm-row-main { grid-area: main; display: block !important; min-width: 0; }
+#sales-requests .crm-dealer-row .crm-row-name,
+#sales-requests .crm-dealer-row .crm-row-meta { grid-area: auto !important; }
+#sales-requests .crm-dealer-row .crm-row-meta { display: block !important; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#sales-requests .crm-dealer-row .crm-dealer-quotes {
+  grid-area: quotes;
+  display: flex; align-items: baseline; gap: 6px; min-width: 0;
+  color: var(--ui-text, #1f2a24); font-size: 12px; white-space: nowrap;
+}
+#sales-requests .crm-dealer-row .crm-dealer-quotes strong { font-weight: 650; }
+#sales-requests .crm-dealer-row .crm-dealer-quotes small { color: var(--ui-muted, #6b756e); font-size: 11.5px; }
+#sales-requests .crm-dealer-row .crm-dealer-quotes.is-empty strong { color: var(--ui-muted, #6b756e); font-weight: 500; }
+#sales-requests #sales-requests-list .sales-request-card.crm-dealer-row .crm-row-action { grid-area: action; display: inline-flex !important; }
+@media (max-width: 768px) {
+  #sales-requests #sales-requests-list .sales-request-card.crm-row.crm-dealer-row { grid-template-columns: 30px minmax(0, 1fr) auto !important; }
+  #sales-requests .crm-dealer-row .crm-dealer-avatar { width: 30px; height: 30px; font-size: 11px; }
+}
+
+.sales-request-detail-panel.is-dealer-record .srq-state-strip,
+.sales-request-detail-panel.is-dealer-record #sales-request-next-step,
+.sales-request-detail-panel.is-dealer-record #sales-request-detail-tabs [data-tab="overview"] { display: none !important; }
+.srq-badge.is-dealer { margin-left: 6px; background: #ebf1fc; color: #2c5aa8; vertical-align: 1px; }
+/* "Salva" (solo schede nuove) e "Fai preventivo" si alternano: il display
+   dei pulsanti non deve vincere sull'attributo hidden. */
+#sales-requests .sales-request-detail-panel .inline-actions > button[hidden],
+#sales-requests .srq-segments[hidden] { display: none !important; }

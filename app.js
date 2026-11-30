@@ -1,15 +1,15 @@
-import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261111-richieste-stati";
-import { translateItToEn } from "./lib/i18n-en.js?v=20261111-richieste-stati";
-import { createDomTranslator } from "./lib/i18n-dom.js?v=20261111-richieste-stati";
+import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261130-rivenditori";
+import { translateItToEn } from "./lib/i18n-en.js?v=20261130-rivenditori";
+import { createDomTranslator } from "./lib/i18n-dom.js?v=20261130-rivenditori";
 import {
   isOfflineCacheablePath, offlineCacheKey, newClientRef, outboxBackoffMs, classifyReplayError,
   outboxReadyItems, outboxSummary, kvGet, kvSet, kvClear, outboxAdd, outboxAll, outboxPut, outboxDelete,
-} from "./lib/offline-store.js?v=20261111-richieste-stati";
-import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261111-richieste-stati";
-import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261111-richieste-stati";
-import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261111-richieste-stati";
-import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261111-richieste-stati";
-import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261111-richieste-stati';
+} from "./lib/offline-store.js?v=20261130-rivenditori";
+import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261130-rivenditori";
+import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261130-rivenditori";
+import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261130-rivenditori";
+import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261130-rivenditori";
+import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261130-rivenditori';
 // Matematica denaro (residuo, pagamenti, totali) — unica copia in lib/order-money.js,
 // pura e testata (test/order-money.test.js). Vedi Fase 0 hardening.
 import {
@@ -24,9 +24,9 @@ import {
   getOrderNetSubtotal,
   getOpenBalance,
   getCollectedAmount,
-} from "./lib/order-money.js?v=20261111-richieste-stati";
+} from "./lib/order-money.js?v=20261130-rivenditori";
 // Derivazione regione dalla città (i clienti lasciano solo la località).
-import { regionForCity } from "./lib/geo.js?v=20261111-richieste-stati";
+import { regionForCity } from "./lib/geo.js?v=20261130-rivenditori";
 // "Questo ordine ha ancora bisogno di azione logistica?" — unica copia in
 // lib/shipping-eligibility.js, pura e testata (test/shipping-eligibility.test.js).
 // Estratta per evitare che badge e bacheca tornino a divergere (vedi commento
@@ -45,7 +45,7 @@ import {
   getShippingStageLane,
   orderNeedsShippingAction,
   ddtOrderHasNumber,
-} from "./lib/shipping-eligibility.js?v=20261111-richieste-stati";
+} from "./lib/shipping-eligibility.js?v=20261130-rivenditori";
 // Matematica riparto utili pose — unica copia in lib/profit-split.js, pura e
 // testata (test/profit-split.test.js). Vedi nota in cima a quel file.
 import {
@@ -56,7 +56,7 @@ import {
   isProfitSplitExpenseLineBlank,
   addProfitSplitExpenseLine,
   computeProfitSplitScenario as computeProfitSplitScenarioPure,
-} from "./lib/profit-split.js?v=20261111-richieste-stati";
+} from "./lib/profit-split.js?v=20261130-rivenditori";
 // Motore di prezzo del preventivo — unica copia PURA e testata in
 // lib/preventivo-pricing.js (test/preventivo-pricing.test.js). Fase 1 della
 // riscrittura nativa del generatore: primitiva IVA unica (applyIva) condivisa tra
@@ -71,14 +71,14 @@ import {
   ACCESSORIES as PREVENTIVO_ACCESSORIES,
   PRODUCTS as PREVENTIVO_PRODUCTS,
   IVA_RATE as PREVENTIVO_IVA_RATE,
-} from "./lib/preventivo-pricing.js?v=20261111-richieste-stati";
-import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261111-richieste-stati";
-import { inventoryStockValue } from "./lib/inventory-value.js?v=20261111-richieste-stati";
-import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261111-richieste-stati";
-import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261111-richieste-stati";
-import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261111-richieste-stati";
-import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261111-richieste-stati";
-import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261111-richieste-stati";
+} from "./lib/preventivo-pricing.js?v=20261130-rivenditori";
+import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261130-rivenditori";
+import { inventoryStockValue } from "./lib/inventory-value.js?v=20261130-rivenditori";
+import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261130-rivenditori";
+import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261130-rivenditori";
+import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261130-rivenditori";
+import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261130-rivenditori";
+import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261130-rivenditori";
 import {
   DEFAULT_SALES_ASSIGNMENTS,
   getSalesAssignmentOptionLabels,
@@ -86,13 +86,13 @@ import {
   normalizeSalesAssignmentFilterValue,
   normalizeSalesAssignmentKey,
   normalizeSalesAssignmentValue,
-} from "./lib/sales-assignment.js?v=20261111-richieste-stati";
+} from "./lib/sales-assignment.js?v=20261130-rivenditori";
 import {
   canAdvanceSurveyStatus,
   describeSurveyForNotification,
   normalizeSurveyRecord,
   SURVEY_STATUS_RANK,
-} from "./lib/surveys.js?v=20261111-richieste-stati";
+} from "./lib/surveys.js?v=20261130-rivenditori";
 
 // Prezzi/nome prato editabili + nuovi modelli da Impostazioni → Dati tecnici
 // prodotti: questa è la lista "effettiva" (default + override + modelli
@@ -106,7 +106,7 @@ function getEffectivePreventivoProducts() {
   return mergeCustomProductsPure(applyProductOverridesPure(PREVENTIVO_PRODUCTS, overrides), overrides);
 }
 
-const APP_SHELL_VERSION = "20261111-richieste-stati";
+const APP_SHELL_VERSION = "20261130-rivenditori";
 const APP_SHELL_VERSION_STORAGE_KEY = "psi-shell-version";
 const RDF_PORTAL_URL = "https://rdf.spedisci.online/login";
 const crews = ["Alpha", "Beta", "Delta"];
@@ -1498,6 +1498,8 @@ const state = {
   crmPipeline: { columns: [], loading: false, loadedAt: 0 },
   // "list" | "kanban" — toggle nella toolbar del CRM
   crmViewMode: "list",
+  // Richieste: scheda "clienti" o "rivenditori" (solo ufficio)
+  crmSegment: readCrmSegmentPreference(),
   // Stats aggregate dal server (totale, nuovi, non assegnati, questa settimana)
   salesRequestsStats: null,
 };
@@ -4688,6 +4690,10 @@ function buildSalesRequestPayloadFromRecord(record = {}, patch = {}) {
     surface: merged.surface,
     assignment: normalizeSalesRequestAssignment(merged.assignment),
     resellerId: String(merged.resellerId || "").trim(),
+    // Azienda e tipo (cliente/rivenditore) solo se il record li ha: il server
+    // lascia com'erano i campi che non arrivano.
+    ...(merged.company !== undefined ? { company: String(merged.company || "").trim() } : {}),
+    ...(merged.customerType !== undefined ? { customerType: normalizeSalesRequestCustomerType(merged.customerType) } : {}),
     status: merged.status,
     note: merged.note,
     whatsappTemplate: merged.whatsappTemplate,
@@ -4819,6 +4825,10 @@ function normalizeSalesRequestRecord(item = {}) {
     firstContactBy: normalizeSalesRequestAssignment(item.firstContactBy || item.firstContact?.by || ""),
     quotedAt: normalizeIsoDateTime(item.quotedAt || ""),
     resellerId: String(item.resellerId || "").trim(),
+    company: String(item.company || "").trim(),
+    // Solo se c'è: una copia senza il campo non riporta un rivenditore tra i clienti.
+    ...(item.customerType !== undefined ? { customerType: normalizeSalesRequestCustomerType(item.customerType) } : {}),
+    ...(item.quoteCount != null ? { quoteCount: Number(item.quoteCount) || 0, lastQuoteAt: item.lastQuoteAt || null } : {}),
     linkedOrderId: String(item.linkedOrderId || "").trim(),
     convertedAt: normalizeIsoDateTime(item.convertedAt || ""),
     staleRemindedAt: normalizeIsoDateTime(item.staleRemindedAt || ""),
@@ -4922,7 +4932,126 @@ function getSalesContentAttachmentDownloadUrl(contentId = "", item = {}) {
   return rawUrl;
 }
 
+// Tipo di scheda: "rivenditore" (un nostro rivenditore, con la sua scheda in
+// Richieste) oppure "" (cliente).
+function normalizeSalesRequestCustomerType(value = "") {
+  return String(value || "").trim().toLowerCase() === "rivenditore" ? "rivenditore" : "";
+}
+
+function isDealerSalesRequest(item = {}) {
+  return normalizeSalesRequestCustomerType(item?.customerType) === "rivenditore";
+}
+
+// ── Richieste → schede Clienti / Rivenditori (novembre 2026) ─────────────
+// I nostri rivenditori hanno la loro scheda come i clienti (anagrafica,
+// cartella con i preventivi), ma un elenco a parte: niente fasi, primo
+// contatto o assegnazione. Solo ufficio; la scelta resta su questo browser.
+function readCrmSegmentPreference() {
+  try {
+    return localStorage.getItem("psi-crm-segment") === "rivenditori" ? "rivenditori" : "clienti";
+  } catch {
+    return "clienti";
+  }
+}
+
+function isCrmDealerSegment() {
+  return state.currentUser?.role === "office" && state.crmSegment === "rivenditori";
+}
+
+function setCrmSegment(segment = "clienti", { reload = true, keepSelection = false } = {}) {
+  const next = segment === "rivenditori" ? "rivenditori" : "clienti";
+  const changed = next !== state.crmSegment;
+  state.crmSegment = next;
+  try { localStorage.setItem("psi-crm-segment", next); } catch {}
+  syncCrmSegmentUi();
+  if (!changed || !reload) return;
+  getSalesRequestBulkSelectionSet().clear();
+  state.crmViewMode = "list";
+  if (!keepSelection) {
+    // Selezione e scheda aperta appartengono all'elenco di prima.
+    state.creatingSalesRequest = false;
+    state.salesRequestFormDirty = false;
+    closeCrmDrawer();
+  }
+  void loadCrmPage({ page: 1, forceReload: true });
+}
+
+// Scheda salvata dal modulo: compare subito nel suo elenco. Un rivenditore
+// nuovo entra nella lista dei rivenditori; una scheda salvata come tipo
+// diverso dalla scheda aperta porta l'elenco dove ora si trova.
+function showSavedSalesRequestInItsSegment(saved) {
+  if (state.currentUser?.role !== "office" || !saved?.id) return;
+  const record = normalizeSalesRequestRecord(saved);
+  const segment = isDealerSalesRequest(record) ? "rivenditori" : "clienti";
+  if (segment !== state.crmSegment) {
+    setCrmSegment(segment, { keepSelection: true });
+    return;
+  }
+  if (segment !== "rivenditori") return;
+  const items = state.crmServerPage?.items || [];
+  if (items.some((item) => item.id === record.id)) return;
+  state.crmServerPage = {
+    ...state.crmServerPage,
+    items: [{ ...record, quoteCount: 0 }, ...items],
+    total: (state.crmServerPage?.total || 0) + 1,
+  };
+}
+
+// Sposta la scheda aperta tra clienti e rivenditori (menu ⋯ o campo "Tipo"):
+// salva subito e porta l'elenco nella scheda dove ora si trova.
+async function changeSelectedSalesRequestCustomerType(nextType = "") {
+  const requestId = state.selectedSalesRequestId;
+  const field = ui.salesRequestForm?.customerType;
+  if (!field) return;
+  const type = normalizeSalesRequestCustomerType(nextType);
+  field.value = type;
+  // Scheda nuova non ancora salvata: il tipo parte con il primo salvataggio.
+  if (!requestId) {
+    renderSalesRequestsDetailPanel(null);
+    return;
+  }
+  clearTimeout(_salesRequestAutoSaveTimer);
+  const draft = collectSalesRequestDraftFromForm();
+  if (!draft) return;
+  // false = non salvato (l'errore è già a schermo); in coda = parte a breve.
+  if (await autoSaveSalesRequestPatch(requestId, draft) === false) return;
+  const it = state.lang === "it";
+  showToast(type === "rivenditore"
+    ? (it ? "Spostato tra i rivenditori." : "Moved to resellers.")
+    : (it ? "Riportato tra i clienti." : "Moved back to customers."), "success");
+  if (state.currentUser?.role === "office") {
+    setCrmSegment(type === "rivenditore" ? "rivenditori" : "clienti", { keepSelection: true });
+  }
+}
+
+function syncCrmSegmentUi() {
+  const it = state.lang === "it";
+  const office = state.currentUser?.role === "office";
+  const dealers = isCrmDealerSegment();
+  const nav = document.getElementById("sales-request-segments");
+  if (nav) {
+    nav.hidden = !office;
+    nav.querySelectorAll("[data-action='set-crm-segment']").forEach((tab) => {
+      const active = tab.dataset.value === (dealers ? "rivenditori" : "clienti");
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+    });
+  }
+  document.getElementById("sales-requests")?.classList.toggle("is-dealers", dealers);
+  const eyebrow = document.getElementById("sales-request-list-eyebrow");
+  const title = document.getElementById("sales-request-list-title");
+  if (eyebrow) eyebrow.textContent = dealers ? (it ? "Anagrafica" : "Directory") : (it ? "Pipeline vendite" : "Sales pipeline");
+  if (title) title.textContent = dealers ? (it ? "I nostri rivenditori" : "Our resellers") : (it ? "Richieste attive" : "Active requests");
+  if (ui.salesRequestNewButton) ui.salesRequestNewButton.textContent = dealers ? (it ? "+ Nuovo rivenditore" : "+ New reseller") : (it ? "+ Nuova richiesta" : "+ New request");
+  if (ui.salesRequestsSearch) ui.salesRequestsSearch.placeholder = dealers
+    ? (it ? "Azienda, nome, telefono, città…" : "Company, name, phone, city…")
+    : (it ? "Nome, telefono, città, email…" : "Name, phone, city, email…");
+}
+
 function getSalesRequestDisplayName(item = {}) {
+  // Un rivenditore si riconosce dall'azienda, non dal nome del referente.
+  const company = String(item.company || "").trim();
+  if (company && isDealerSalesRequest(item)) return company;
   const first = String(item.name || "").trim();
   const last = String(item.surname || "").trim();
   // De-duplicazione runtime: se first_name termina già con last_name (case-insensitive),
@@ -5188,7 +5317,7 @@ function bulkOpenSalesRequestFollowUpWhatsApp() {
 function renderSalesRequestDetailMeta(item = {}) {
   // Assegnazione e Stato sono ora i primi campi editabili del form (non servono chip decorative).
   // Manteniamo solo automation badge (segnale operativo) e data di ricezione.
-  const automationBadge = getSalesRequestAutomationBadge(item);
+  const automationBadge = isDealerSalesRequest(item) ? null : getSalesRequestAutomationBadge(item);
   const receivedLabel = item.createdAt ? formatDate(item.createdAt) : "—";
   const updatedLabel = item.updatedAt ? formatDate(item.updatedAt) : "—";
   const showUpdated = item.updatedAt && item.createdAt && formatDate(item.updatedAt) !== formatDate(item.createdAt);
@@ -5197,7 +5326,7 @@ function renderSalesRequestDetailMeta(item = {}) {
       ? `<span class="sales-request-detail-chip sales-contact-chip ${automationBadge.tone === "queued" ? "is-queued" : "is-sent"}"><small>${state.lang === "it" ? "Primo contatto" : "First contact"}</small><strong>${escapeHtml(automationBadge.label.replace(/^✓\s*/, ""))}</strong></span>`
       : ""}
     <span class="sales-request-detail-chip sales-date-chip" title="${showUpdated ? (state.lang === "it" ? "Aggiornata: " : "Updated: ") + updatedLabel : ""}">
-      <small>${state.lang === "it" ? "Ricevuta" : "Received"}</small>
+      <small>${isDealerSalesRequest(item) ? (state.lang === "it" ? "Aggiunto" : "Added") : (state.lang === "it" ? "Ricevuta" : "Received")}</small>
       <strong>${escapeHtml(receivedLabel)}</strong>
     </span>
   `;
@@ -6085,6 +6214,9 @@ function buildSalesRequestPrefill(item = {}) {
     servizio: item.service || "",
     fondo: item.surface || "",
     whatsappTemplate: item.whatsappTemplate || "",
+    // Un nostro rivenditore: listino rivenditore e ragione sociale nel preventivo.
+    ragione: item.company || "",
+    customerType: isDealerSalesRequest(item) ? "rivenditore" : "cliente",
   };
 }
 
@@ -6208,6 +6340,7 @@ function pushPlannerPrefillToGenerator(force = false) {
   state.salesGeneratorPlannerMode = true;
   state.salesGeneratorFreeMode = false;
   state.lastSalesGeneratorSignature = signature;
+  startNewQuoteUnlessSameRequest(bridge?.sourceRequestId);
   try {
     window.localStorage.setItem(SALES_PREFILL_STORAGE_KEY, JSON.stringify({
       runId: Date.now(),
@@ -6863,6 +6996,7 @@ function pushSalesRequestToGenerator(force = false) {
   state.salesGeneratorFreeMode = false;
   state.salesGeneratorPlannerMode = false;
   state.lastSalesGeneratorSignature = signature;
+  startNewQuoteUnlessSameRequest(request.id);
   persistSalesGeneratorLinkedRequest(request);
   try {
     window.localStorage.setItem(SALES_PREFILL_STORAGE_KEY, JSON.stringify({
@@ -14520,14 +14654,18 @@ const CRM_SEARCH_CACHE_MS = 60_000;
 async function loadCrmPage({ page = 1, forceReload = false, requestId = "" } = {}) {
   if (!forceReload && state.crmServerPage.loading) return;
   const focusedRequestId = String(requestId || state.crmFocusedRequestId || "").trim();
+  // Scheda Rivenditori: un'anagrafica, non una pipeline. Stato, assegnazione,
+  // filtri rapidi e ordinamento valgono solo per i clienti.
+  const dealers = isCrmDealerSegment();
+  const customerType = state.currentUser?.role === "office" ? (dealers ? "rivenditore" : "cliente") : "";
   // Calcola i parametri subito per confrontarli col cache precedente
   const q          = String(state.search?.salesRequests || "").trim();
-  const status     = String(state.filters?.salesRequestStatus || "").trim();
-  const assignment = normalizeSalesRequestAssignmentFilter(state.filters?.salesRequestAssignment || "all");
-  const source     = String(state.filters?.salesRequestSource || "").trim();
+  const status     = dealers ? "" : String(state.filters?.salesRequestStatus || "").trim();
+  const assignment = dealers ? "all" : normalizeSalesRequestAssignmentFilter(state.filters?.salesRequestAssignment || "all");
+  const source     = dealers ? "" : String(state.filters?.salesRequestSource || "").trim();
   const limit      = 50;
   // Quick filter → parametri server
-  const _quick = String(state.filters?.salesRequestQuick || "all").trim();
+  const _quick = dealers ? "all" : String(state.filters?.salesRequestQuick || "all").trim();
   const _quickAssignment = _quick === "mine"
     ? (getSalesRequestOperatorFromCurrentUser() || "")
     : _quick === "unassigned" ? "unassigned" : "";
@@ -14554,8 +14692,9 @@ async function loadCrmPage({ page = 1, forceReload = false, requestId = "" } = {
   // Merge: quick filter > dropdown
   const _finalAssignment = _quickAssignment || (assignment === "all" ? "" : assignment);
   const _finalStatus     = _quickStatus || status;
-  const sort = String(state.salesRequestSort || "recent");
-  const queryKey   = `${page}|${focusedRequestId}|${q}|${_finalStatus}|${_finalAssignment}|${source}|${_quick}|${_quickService}|${_quickContactState}|${_quickDateFrom}|${_quickResellerOnly}|${_quickStale}|${sort}`;
+  const sort = dealers ? "recent" : String(state.salesRequestSort || "recent");
+  // La ricerca (q) resta in terza posizione: la legge il campo di ricerca.
+  const queryKey   = `${page}|${focusedRequestId}|${q}|${_finalStatus}|${_finalAssignment}|${source}|${_quick}|${_quickService}|${_quickContactState}|${_quickDateFrom}|${_quickResellerOnly}|${_quickStale}|${sort}|${customerType}`;
   if (!forceReload && state.crmServerPage?.loadedAt && state.crmServerPage?._queryKey === queryKey) {
     renderSalesRequests();
     return;
@@ -14593,9 +14732,13 @@ async function loadCrmPage({ page = 1, forceReload = false, requestId = "" } = {
     if (_quickResellerOnly) params.set("resellerAssigned", "1");
     if (_quickStale)        params.set("stale", "1");
     if (sort === "urgent")  params.set("sort", "urgent");
+    // Aperta per id (link, "Apri richiesta"): il server la trova in ogni caso,
+    // poi si passa alla scheda giusta.
+    if (customerType && !focusedRequestId) params.set("customerType", customerType);
     // I contatori in alto non dipendono da cosa si cerca: durante la ricerca
-    // non si chiedono (una query in meno a ogni lettera).
-    if (q) params.set("includeStats", "0");
+    // non si chiedono (una query in meno a ogni lettera). Nei rivenditori non
+    // si mostrano.
+    if (q || dealers) params.set("includeStats", "0");
     // Refresh authoritative DB counters with each list response (server caches them).
     const data = await apiFetch(`/api/sales/requests?${params}`, { timeoutMs: CRM_REQUEST_TIMEOUT_MS });
     if (requestSeq !== _crmPageRequestSeq) return;
@@ -14629,12 +14772,23 @@ async function loadCrmPage({ page = 1, forceReload = false, requestId = "" } = {
       loadError: false,
 	      loadedAt: Date.now(),
 	      _queryKey: queryKey,
+	      // Scheda per cui è stato chiesto l'elenco (vedi renderSalesRequests).
+	      customerType,
 	      focusedRequestId,
 	      dbUnavailable: Boolean(data.dbUnavailable),
 	    };
 	    if (focusedRequestId && state.crmFocusedRequestId === focusedRequestId) {
 	      state.crmFocusedRequestId = "";
 	    }
+    // Richiesta aperta per id: la scheda (Clienti/Rivenditori) segue il record.
+    const focusedItem = focusedRequestId ? mergedItems.find((item) => item.id === focusedRequestId) : null;
+    if (focusedItem && customerType) {
+      const segment = isDealerSalesRequest(focusedItem) ? "rivenditori" : "clienti";
+      if (segment !== state.crmSegment) {
+        setCrmSegment(segment, { reload: false });
+        state.crmServerPage._queryKey = "";
+      }
+    }
     // CRM v2: rimuovi dal banner i nuovi lead che ora sono visibili in pagina
     if (_crmNewLeadIds.size > 0) {
       const visibleIds = new Set(mergedItems.map((r) => r.id));
@@ -14919,6 +15073,39 @@ function getCrmV2SourceIcon(item = {}) {
   return "";
 }
 
+// Riga dell'elenco Rivenditori: chi è, dove, quanti preventivi in cartella e
+// un "Fai preventivo" diretto (listino rivenditore già impostato).
+function renderCrmDealerRow(item, selected) {
+  const it = state.lang === "it";
+  const company = String(item.company || "").trim();
+  const person = [item.name, item.surname].map((value) => String(value || "").trim()).filter(Boolean).join(" ");
+  const title = company || person || (it ? "Rivenditore senza nome" : "Unnamed reseller");
+  const initials = title.split(/\s+/).filter(Boolean).map((word) => word[0]).join("").toUpperCase().slice(0, 2) || "?";
+  const meta = [company && person ? person : "", String(item.city || "").trim(), String(item.phone || "").trim()].filter(Boolean);
+  const count = Number(item.quoteCount || 0);
+  const quotesLabel = count
+    ? (it ? `${count} ${count === 1 ? "preventivo" : "preventivi"}` : `${count} ${count === 1 ? "quote" : "quotes"}`)
+    : (it ? "Nessun preventivo" : "No quotes");
+  const lastLabel = count && item.lastQuoteAt ? `${it ? "ultimo" : "last"} ${formatDate(item.lastQuoteAt)}` : "";
+  return `
+    <article class="sales-request-card crm-row crm-dealer-row ${item.id === selected?.id ? "is-active" : ""}"
+             data-action="select-sales-request" data-id="${escapeAttr(item.id)}">
+      <span class="crm-dealer-avatar" aria-hidden="true">${escapeHtml(initials)}</span>
+      <div class="crm-row-main">
+        <div class="crm-row-name">${escapeHtml(title)}</div>
+        <div class="crm-row-meta">${meta.map((part) => `<span>${escapeHtml(part)}</span>`).join('<span class="crm-row-meta-dot">·</span>') || `<span>${it ? "Nessun contatto" : "No contact"}</span>`}</div>
+      </div>
+      <div class="crm-dealer-quotes ${count ? "" : "is-empty"}">
+        <strong>${escapeHtml(quotesLabel)}</strong>
+        ${lastLabel ? `<small>${escapeHtml(lastLabel)}</small>` : ""}
+      </div>
+      <button class="crm-row-action is-green" type="button" data-action="crm-dealer-quote" data-id="${escapeAttr(item.id)}">
+        ${it ? "Fai preventivo" : "New quote"}
+      </button>
+    </article>
+  `;
+}
+
 function renderCrmV2Row(item, selected, bulkSelectedIds) {
   const assignmentLabel = getSalesRequestAssignmentLabel(item);
   const assignmentTone = getSalesRequestAssignmentTone(item);
@@ -15182,9 +15369,11 @@ function renderSalesRequests() {
   const isCrmLoading = Boolean(state.crmServerPage?.loading && !state.crmServerPage?.softLoading);
   document.getElementById("sales-requests")?.classList.toggle("crm-is-loading", isCrmLoading);
   ui.salesRequestsSearch?.closest(".search-field")?.classList.toggle("is-searching", Boolean(state.crmServerPage?.loading && state.search?.salesRequests));
+  syncCrmSegmentUi();
+  const dealers = isCrmDealerSegment();
   syncSalesRequestFilters();
   // Vista kanban: delega a renderSalesRequestsKanban()
-  if (state.crmViewMode === "kanban") {
+  if (state.crmViewMode === "kanban" && !dealers) {
     renderSalesRequestToolbar([], []);
     if (state.crmPipeline.loadedAt > 0) {
       renderSalesRequestsKanban();
@@ -15224,6 +15413,23 @@ function renderSalesRequests() {
     renderSalesRequestBulkBar([]);
     return;
   }
+  // Elenco caricato per l'altra scheda (es. chiesto prima di sapere che
+  // l'utente è dell'ufficio): non mostrare clienti tra i rivenditori, ricarica.
+  const expectedCustomerType = state.currentUser?.role === "office" ? (dealers ? "rivenditore" : "cliente") : "";
+  if (state.crmServerPage?.loadedAt && !state.crmServerPage?.focusedRequestId
+    && (state.crmServerPage.customerType ?? "") !== expectedCustomerType) {
+    // Dopo un errore niente nuovo tentativo automatico (sarebbe un giro
+    // continuo): si riprova col pulsante.
+    const failed = Boolean(state.crmServerPage.loadError && !state.crmServerPage.loading);
+    if (!state.crmServerPage.loading && !failed) void loadCrmPage({ page: 1, forceReload: true });
+    if (ui.salesRequestsList) {
+      ui.salesRequestsList.innerHTML = failed
+        ? `<div class="info-card" style="text-align:center;padding:16px"><span style="display:block;margin-bottom:8px">${state.lang === "it" ? "Errore nel caricamento." : "Load error."}</span><button class="ghost-button small-button" type="button" data-action="reload-crm-page">${state.lang === "it" ? "Riprova" : "Retry"}</button></div>`
+        : `<div class="info-card" style="text-align:center;padding:24px">${state.lang === "it" ? "Caricamento…" : "Loading…"}</div>`;
+    }
+    renderSalesRequestToolbar([], []);
+    return;
+  }
   // Nessun dato e nessun caricamento attivo: avvia il caricamento automaticamente.
   if (!state.crmServerPage?.loadedAt && !state.crmServerPage?.loading) {
     void loadCrmPage({ page: 1, forceReload: false });
@@ -15260,7 +15466,9 @@ function renderSalesRequests() {
     if (selected && !filtered.some((item) => item.id === selected.id)) {
       selected = filtered[0] || null;
     }
-    if (!selected && filtered.length) {
+    // "+ Nuova richiesta / + Nuovo rivenditore": la scheda resta vuota, non
+    // si apre da sola la prima dell'elenco.
+    if (!selected && filtered.length && !state.creatingSalesRequest) {
       selected = filtered[0];
     }
     if (selected && !pageItems.some((item) => item.id === selected.id) && pageItems.length) {
@@ -15288,13 +15496,19 @@ function renderSalesRequests() {
 	          ? (state.lang === "it"
 	            ? "La richiesta collegata non è stata trovata con i dati attuali. Potrebbe essere stata eliminata, convertita o non essere accessibile con questo account."
 	            : "The linked request was not found in the current data. It may have been deleted, converted, or unavailable for this account.")
-	        : (state.lang === "it" ? "Nessuna richiesta corrisponde ai filtri." : "No requests match the current filters.");
+	        : dealers
+          ? (state.search?.salesRequests
+            ? (state.lang === "it" ? "Nessun rivenditore trovato." : "No resellers found.")
+            : (state.lang === "it" ? "Nessun rivenditore in elenco. Aggiungilo con «+ Nuovo rivenditore», oppure apri la scheda di un cliente e usa ⋯ → «Sposta tra i rivenditori»." : "No resellers yet. Add one with “+ New reseller”, or open a customer and use ⋯ → “Move to resellers”."))
+        : (state.lang === "it" ? "Nessuna richiesta corrisponde ai filtri." : "No requests match the current filters.");
       const loadingStrip = isCrmLoading
         ? `<div class="crm-inline-loading" role="status"><span class="crm-inline-spinner" aria-hidden="true"></span>${state.lang === "it" ? "Aggiornamento contatti assegnati..." : "Updating assigned contacts..."}</div>`
         : "";
+      // I nuovi contatti arrivano tra i clienti: nei rivenditori niente avviso.
+      const banner = dealers ? "" : renderCrmV2Banner();
       ui.salesRequestsList.innerHTML = pageItems.length
-        ? renderCrmV2Banner() + loadingStrip + pageItems.map((item) => renderCrmV2Row(item, selected, bulkSelectedIds)).join("")
-        : renderCrmV2Banner() + loadingStrip + `<div class="info-card">${emptyStateText}</div>`;
+        ? banner + loadingStrip + pageItems.map((item) => (dealers ? renderCrmDealerRow(item, selected) : renderCrmV2Row(item, selected, bulkSelectedIds))).join("")
+        : banner + loadingStrip + `<div class="info-card">${escapeHtml(emptyStateText)}</div>`;
     });
   }
   if (ui.salesRequestsPagination) {
@@ -15303,7 +15517,7 @@ function renderSalesRequests() {
     ui.salesRequestsPagination.classList.toggle("hidden", !showPagination);
     ui.salesRequestsPagination.innerHTML = showPagination
       ? `
-        <div class="list-pagination-copy">${state.lang === "it" ? `Pagina ${currentPage} di ${totalPages} · ${totalItems} richieste` : `Page ${currentPage} of ${totalPages} · ${totalItems} requests`}</div>
+        <div class="list-pagination-copy">${state.lang === "it" ? `Pagina ${currentPage} di ${totalPages} · ${totalItems} ${dealers ? "rivenditori" : "richieste"}` : `Page ${currentPage} of ${totalPages} · ${totalItems} ${dealers ? "dealers" : "requests"}`}</div>
         <div class="list-pagination-actions">
           <button class="btn" data-action="sales-requests-first-page" ${currentPage <= 1 ? "disabled" : ""}>${state.lang === "it" ? "Prima" : "First"}</button>
           <button class="btn" data-action="sales-requests-prev-page" ${currentPage <= 1 ? "disabled" : ""}>${state.lang === "it" ? "Prec." : "Prev"}</button>
@@ -15334,8 +15548,11 @@ function renderSalesRequestsDetailPanel(selected = null) {
       _panel.dataset.panelItemId = _newId;
       _panel.scrollTop = 0;
       // Nuova selezione: riparti sempre dalla tab Panoramica, non restare
-      // bloccati su "Storia" della richiesta precedente.
-      activateSalesRequestDetailTab("overview");
+      // bloccati su "Storia" della richiesta precedente. Un rivenditore si
+      // apre sulla Cartella (i suoi preventivi), uno nuovo sull'anagrafica.
+      activateSalesRequestDetailTab(selected
+        ? (isDealerSalesRequest(selected) ? "folder" : "overview")
+        : (isCrmDealerSegment() ? "client" : "overview"));
       if (_newId) void loadSalesRequestFolder(_newId);
     }
     // Aperta da "Apri cartella" (elenco preventivi): mostra subito la Cartella.
@@ -15395,6 +15612,12 @@ function renderSalesRequestsDetailPanel(selected = null) {
     syncSalesRequestAssignmentField(selected?.assignment || "");
     syncSalesRequestResellerField(selected?.resellerId || "");
     syncSalesRequestStatusField(selected?.status || "");
+    if (ui.salesRequestForm.customerType) {
+      ui.salesRequestForm.customerType.value = selected
+        ? normalizeSalesRequestCustomerType(selected.customerType)
+        : (isCrmDealerSegment() ? "rivenditore" : "");
+    }
+    if (ui.salesRequestForm.company) ui.salesRequestForm.company.value = selected?.company || "";
     ui.salesRequestForm.note.value = selected?.note || "";
     if (ui.salesRequestForm.whatsappTemplate) {
       ui.salesRequestForm.whatsappTemplate.value = selected?.whatsappTemplate || "";
@@ -15404,6 +15627,23 @@ function renderSalesRequestsDetailPanel(selected = null) {
     }
   }
   autosizeTextarea(ui.salesRequestNoteField);
+  // Scheda di un nostro rivenditore: niente stato, primo contatto o
+  // assegnazione (nascosti dal CSS), Cartella in primo piano.
+  const dealerRecord = (ui.salesRequestForm.customerType?.value || "") === "rivenditore";
+  _panel?.classList.toggle("is-dealer-record", dealerRecord);
+  // La Panoramica di un rivenditore è nascosta: non restarci sopra.
+  if (dealerRecord && state.salesRequestDetailTab === "overview") activateSalesRequestDetailTab(selected?.id ? "folder" : "client");
+  const detailEyebrow = document.getElementById("sales-request-detail-eyebrow");
+  if (detailEyebrow) detailEyebrow.textContent = dealerRecord
+    ? (state.lang === "it" ? "Scheda rivenditore" : "Reseller record")
+    : (state.lang === "it" ? "Dettaglio richiesta" : "Request details");
+  const moveTypeButton = document.getElementById("sales-request-move-type-button");
+  if (moveTypeButton) {
+    moveTypeButton.hidden = !selected?.id || state.currentUser?.role !== "office";
+    moveTypeButton.textContent = dealerRecord
+      ? (state.lang === "it" ? "Riporta tra i clienti" : "Move back to customers")
+      : (state.lang === "it" ? "Sposta tra i rivenditori" : "Move to resellers");
+  }
   const salesRequestWhatsAppUrl = effectiveSelected ? buildSalesRequestWhatsAppUrl(effectiveSelected) : "";
   const queuedDueForCurrentOperator = Boolean(
     effectiveSelected
@@ -15441,7 +15681,9 @@ function renderSalesRequestsDetailPanel(selected = null) {
   if (ui.salesRequestDetailTitle) {
     ui.salesRequestDetailTitle.textContent = effectiveSelected
       ? getSalesRequestDisplayName(effectiveSelected)
-      : (state.lang === "it" ? "Nuova richiesta" : "New request");
+      : dealerRecord
+        ? (state.lang === "it" ? "Nuovo rivenditore" : "New reseller")
+        : (state.lang === "it" ? "Nuova richiesta" : "New request");
   }
   if (ui.salesRequestDetailMeta) {
     ui.salesRequestDetailMeta.innerHTML = renderSalesRequestDetailMeta(effectiveSelected || {});
@@ -15450,6 +15692,20 @@ function renderSalesRequestsDetailPanel(selected = null) {
   renderSalesRequestNextStep(effectiveSelected);
   if (ui.salesRequestDeleteButton) ui.salesRequestDeleteButton.disabled = !effectiveSelected;
   if (ui.salesRequestUseGeneratorButton) ui.salesRequestUseGeneratorButton.disabled = !effectiveSelected;
+  // Scheda nuova: "Salva" al posto di "Fai preventivo" (le schede esistenti
+  // si salvano da sole a ogni modifica).
+  const creatingRecord = Boolean(state.creatingSalesRequest && !selected?.id);
+  const createButton = document.getElementById("sales-request-create-button");
+  if (createButton) {
+    createButton.hidden = !creatingRecord;
+    if (!createButton.disabled) {
+      createButton.textContent = dealerRecord
+        ? (state.lang === "it" ? "Salva rivenditore" : "Save reseller")
+        : (state.lang === "it" ? "Salva richiesta" : "Save request");
+      createButton.dataset.defaultLabel = createButton.textContent;
+    }
+  }
+  if (ui.salesRequestUseGeneratorButton) ui.salesRequestUseGeneratorButton.hidden = creatingRecord;
   if (ui.salesRequestVcardButton) ui.salesRequestVcardButton.disabled = !effectiveSelected || !hasSalesRequestContactInfo(effectiveSelected);
   // La Storia si scarica solo se è la scheda aperta: prima ripartiva a ogni
   // ridisegno della scheda richiesta, anche due o tre volte di fila.
@@ -16229,8 +16485,32 @@ function getQuotePrintNumber(revision = 0) {
   return next > 1 ? `${number} rev.${next}` : number;
 }
 
+// Il modulo passa a un altro cliente (o a un disegno senza cliente) mentre
+// contiene un preventivo già salvato o riaperto: serve un preventivo nuovo.
+// Prima numero e "preventivo in modifica" restavano quelli vecchi e al
+// salvataggio il preventivo del nuovo cliente diventava una revisione del
+// precedente, archiviata nella cartella dell'altro cliente.
+function startNewQuoteUnlessSameRequest(requestId = "") {
+  const editing = state.quoteEditing;
+  if (!editing) return;
+  if (requestId && String(editing.requestId || "") === String(requestId)) return;
+  state.quoteEditing = null;
+  const f = ensurePreventivoForm();
+  if (f.quoteNumber === editing.number) {
+    f.quoteNumber = "";
+    // Nel generatore il numero nuovo lo assegna il render del modulo.
+    if (state.currentView !== "sales-generator") void assignPreventivoNumber();
+  }
+  renderQuoteEditBanner();
+}
+
 function getLinkedRequestForQuote() {
-  if (state.quoteEditing?.requestId) return findSalesRequestById(state.quoteEditing.requestId) || { id: state.quoteEditing.requestId };
+  // Il preventivo in modifica decide la cartella solo finché il modulo ha
+  // ancora il suo numero (dopo "Nuovo" o un altro cliente è un preventivo nuovo).
+  const editing = state.quoteEditing;
+  if (editing?.requestId && editing.number === ensurePreventivoForm().quoteNumber) {
+    return findSalesRequestById(editing.requestId) || { id: editing.requestId };
+  }
   if (state.salesGeneratorPlannerMode) return resolvePlannerLinkedRequest() || null;
   if (state.salesGeneratorFreeMode) return null;
   return restoreSalesGeneratorLinkedRequest() || null;
@@ -16251,6 +16531,7 @@ async function openQuoteSaveDialog() {
     request: linked?.id ? linked : null,
     previous: null,
     blocked: "",
+    notice: "",
     shared: false,
     searching: !linked?.id,
     results: [],
@@ -16260,7 +16541,24 @@ async function openQuoteSaveDialog() {
   renderQuoteSaveDialog();
   dialog.showModal();
   try {
-    const result = await apiFetch(`/api/quotes?number=${encodeURIComponent(form.quoteNumber)}`);
+    let result = await apiFetch(`/api/quotes?number=${encodeURIComponent(form.quoteNumber)}`);
+    if (result?.quote?.mine && linked?.id && result.quote.requestId !== linked.id) {
+      // Il numero è già di un preventivo salvato per un altro cliente: questo
+      // è un preventivo nuovo per il cliente collegato, con un numero nuovo
+      // (mai una revisione nella cartella sbagliata).
+      const previousLabel = quoteNumberLabel(result.quote);
+      const number = await fetchNextPreventivoNumber();
+      form.quoteNumber = number;
+      const numberInput = document.getElementById("nf-quote-number");
+      if (numberInput) numberInput.value = number;
+      state.quoteEditing = null;
+      renderQuoteEditBanner();
+      state.quoteSave.number = number;
+      state.quoteSave.notice = state.lang === "it"
+        ? `${previousLabel} è il preventivo di un altro cliente: questo viene salvato come preventivo nuovo.`
+        : `${previousLabel} belongs to another customer: this one is saved as a new quote.`;
+      result = await apiFetch(`/api/quotes?number=${encodeURIComponent(number)}`);
+    }
     if (result?.quote && result.quote.mine) {
       state.quoteSave.previous = result.quote;
       state.quoteSave.shared = Boolean(result.quote.shared);
@@ -16299,9 +16597,12 @@ function renderQuoteSaveDialog() {
   }
   if (searchWrap) searchWrap.hidden = !save.searching;
   if (results) {
+    const dealerQuote = ensurePreventivoForm().customerType === "rivenditore";
     results.innerHTML = save.results.map((item) => `<button type="button" data-action="quote-save-pick-request" data-id="${escapeAttr(item.id)}">
-      <strong>${escapeHtml(getSalesRequestDisplayName(item))}</strong><span>${escapeHtml([item.city, item.phone].filter(Boolean).join(" · "))}</span></button>`).join("")
-      + `<button type="button" class="srq-new-client" data-action="quote-save-new-request">${it ? "+ Crea una nuova scheda cliente con i dati del preventivo" : "+ Create a new customer record from the quote data"}</button>`;
+      <strong>${escapeHtml(getSalesRequestDisplayName(item))}${isDealerSalesRequest(item) ? ` <span class="srq-badge is-dealer">${it ? "Rivenditore" : "Reseller"}</span>` : ""}</strong><span>${escapeHtml([item.city, item.phone].filter(Boolean).join(" · "))}</span></button>`).join("")
+      + `<button type="button" class="srq-new-client" data-action="quote-save-new-request">${dealerQuote
+        ? (it ? "+ Crea una nuova scheda rivenditore con i dati del preventivo" : "+ Create a new reseller record from the quote data")
+        : (it ? "+ Crea una nuova scheda cliente con i dati del preventivo" : "+ Create a new customer record from the quote data")}</button>`;
   }
   if (revision) {
     revision.innerHTML = save.blocked
@@ -16309,7 +16610,7 @@ function renderQuoteSaveDialog() {
       : save.previous
         ? (it ? `Hai già salvato <strong>${escapeHtml(quoteNumberLabel(save.previous))}</strong> per questo cliente: questo diventa la <strong>rev.${save.previous.revision + 1}</strong> e la versione precedente resta consultabile.`
           : `You already saved <strong>${escapeHtml(quoteNumberLabel(save.previous))}</strong> for this customer: this becomes <strong>rev.${save.previous.revision + 1}</strong> and the previous version stays available.`)
-        : (it ? `Numero: <strong>${escapeHtml(save.number)}</strong>` : `Number: <strong>${escapeHtml(save.number)}</strong>`);
+        : `${save.notice ? `<span class="is-warning">${escapeHtml(save.notice)}</span> ` : ""}${it ? `Numero: <strong>${escapeHtml(save.number)}</strong>` : `Number: <strong>${escapeHtml(save.number)}</strong>`}`;
   }
   if (shared) shared.checked = save.shared;
   if (sharedHint) {
@@ -16362,6 +16663,9 @@ async function createSalesRequestFromQuoteForm() {
       status: "new",
       assignment: getSalesRequestOperatorFromCurrentUser() || "",
       source: "manual",
+      // Preventivo a listino rivenditore: la scheda nuova va tra i rivenditori.
+      company: String(f.ragione || "").trim(),
+      customerType: f.customerType === "rivenditore" ? "rivenditore" : "",
       note: it ? "Creata dal generatore al salvataggio del preventivo." : "Created from the generator when saving the quote.",
     }),
   });
@@ -18524,9 +18828,14 @@ function upsertSalesRequest(saved, { skipOpsRender = false, preserveSelection = 
   if (state.crmServerPage?.items?.length) {
     const crmIdx = state.crmServerPage.items.findIndex((item) => item.id === normalized.id);
     if (crmIdx >= 0) {
+      // Il conteggio dei preventivi arriva solo con l'elenco: si tiene.
+      const listed = state.crmServerPage.items[crmIdx];
+      const withListExtras = normalized.quoteCount == null && listed?.quoteCount != null
+        ? { ...normalized, quoteCount: listed.quoteCount, lastQuoteAt: listed.lastQuoteAt }
+        : normalized;
       state.crmServerPage = {
         ...state.crmServerPage,
-        items: state.crmServerPage.items.map((item, i) => (i === crmIdx ? normalized : item)),
+        items: state.crmServerPage.items.map((item, i) => (i === crmIdx ? withListExtras : item)),
       };
     }
   }
@@ -18570,8 +18879,11 @@ function createNewSalesRequest() {
   renderSalesRequests();
   clearStatus(ui.salesRequestsStatus);
   openCrmDrawer();
+  // Nuovo rivenditore: si parte dall'anagrafica, con l'azienda.
+  const dealer = isCrmDealerSegment();
+  if (dealer) activateSalesRequestDetailTab("client");
   requestAnimationFrame(() => {
-    ui.salesRequestForm?.name?.focus();
+    (dealer ? ui.salesRequestForm?.company : ui.salesRequestForm?.name)?.focus();
   });
 }
 
@@ -18805,6 +19117,8 @@ function collectSalesRequestDraftFromForm() {
     surface: form.get("surface"),
     assignment: normalizeSalesRequestAssignment(form.get("assignment")),
     resellerId: String(form.get("resellerId") || ""),
+    company: String(form.get("company") || "").trim(),
+    customerType: normalizeSalesRequestCustomerType(form.get("customerType")),
     status: nextStatus,
     note: form.get("note"),
     whatsappTemplate: form.get("whatsappTemplate"),
@@ -18894,9 +19208,11 @@ async function autoSaveSalesRequestPatch(id, patch) {
     const cleanPatch = Object.fromEntries(Object.entries(patch).filter(([k]) => !k.startsWith("__")));
     await persistSalesRequestRecordPatch(current, cleanPatch);
     showSalesRequestAutoSaveStatus(state.lang === "it" ? "✓ Salvato" : "✓ Saved", "success", 2000);
+    return true;
   } catch (err) {
     console.warn("[auto-save] sales request patch failed:", err?.message);
     showSalesRequestAutoSaveStatus(state.lang === "it" ? "Salvataggio non riuscito" : "Save failed", "error", 4000);
+    return false;
   }
 }
 
@@ -18946,6 +19262,7 @@ async function processSalesRequestSave(draftRecord, {
       );
     }
     upsertSalesRequest(saved, { preserveSelection: true });
+    showSavedSalesRequestInItsSegment(saved);
     const currentFormSignature = ui.salesRequestForm
       ? JSON.stringify(buildSalesRequestPayloadFromRecord(collectSalesRequestDraftFromForm()))
       : submittedSignature;
@@ -18958,7 +19275,9 @@ async function processSalesRequestSave(draftRecord, {
     const hasQueuedSave = Boolean(state.pendingSalesRequestSave);
     setSalesRequestStatusWithAutoClear(
       sheetSyncMessage ? "error" : "success",
-      `${state.lang === "it" ? "Richiesta salvata." : "Request saved."}${automationMessage}${sheetSyncMessage}${hasQueuedSave
+      `${isDealerSalesRequest(saved)
+        ? (state.lang === "it" ? "Rivenditore salvato." : "Reseller saved.")
+        : (state.lang === "it" ? "Richiesta salvata." : "Request saved.")}${automationMessage}${sheetSyncMessage}${hasQueuedSave
         ? (state.lang === "it" ? " Applico l'ultima modifica in coda..." : " Applying the latest queued change...")
         : ""}`,
     );
@@ -39117,6 +39436,28 @@ function handleGlobalClick(event) {
     removeInstallationExpense(id, expenseId);
     return;
   }
+  if (action === "set-crm-segment") {
+    setCrmSegment(button.dataset.value || "clienti");
+    return;
+  }
+  if (action === "crm-toggle-customer-type") {
+    button.closest("details")?.removeAttribute("open");
+    const current = ui.salesRequestForm?.customerType?.value || "";
+    void changeSelectedSalesRequestCustomerType(current === "rivenditore" ? "" : "rivenditore");
+    return;
+  }
+  if (action === "crm-dealer-quote") {
+    event.preventDefault();
+    event.stopPropagation();
+    const dealer = findSalesRequestById(id || "");
+    if (!dealer) return;
+    state.creatingSalesRequest = false;
+    state.salesRequestFormDirty = false;
+    state.selectedSalesRequestId = dealer.id;
+    rememberSelectedSalesRequest(dealer);
+    useSelectedSalesRequestInGenerator();
+    return;
+  }
   if (action === "toggle-crm-view") {
     state.crmViewMode = state.crmViewMode === "kanban" ? "list" : "kanban";
     if (state.crmViewMode === "kanban") {
@@ -40688,13 +41029,18 @@ bindEvent(ui.salesRequestForm, "input", (event) => {
   // un patch immediato ed evita il doppio salvataggio (race condition
   // tra patch mirato e full save).
   const field = String(event?.target?.name || "");
-  if (["status", "assignment"].includes(field)) return;
+  if (["status", "assignment", "customerType"].includes(field)) return;
   const requestId = state.selectedSalesRequestId;
   if (requestId) debouncedAutoSaveSalesRequestFull(requestId);
 });
 bindEvent(ui.salesRequestForm, "change", (event) => {
   state.salesRequestFormDirty = true;
   const field = event.target?.name;
+  // Cliente ↔ rivenditore: salva subito e sposta la scheda nell'elenco giusto.
+  if (field === "customerType") {
+    void changeSelectedSalesRequestCustomerType(event.target.value);
+    return;
+  }
   const requestId = state.selectedSalesRequestId;
   if (!requestId) return;
   if (field && ["status", "assignment"].includes(field)) {
@@ -42636,6 +42982,8 @@ function applyPrefillToNativeForm(payload) {
   if (payload.citta != null) f.citta = payload.citta || "";
   if (payload.telefono != null) f.tel = payload.telefono || "";
   if (payload.email != null) f.email = payload.email || "";
+  if (payload.ragione != null) f.ragione = payload.ragione || "";
+  if (payload.customerType === "rivenditore" || payload.customerType === "cliente") f.customerType = payload.customerType;
   const mq = Number(payload.mq);
   if (Number.isFinite(mq) && mq > 0) f.sqm = mq;
   const svc = String(payload.servizio || payload.service || "").trim().toLowerCase();
@@ -42663,6 +43011,8 @@ function applyPrefillToNativeForm(payload) {
 // Reset "preventivo libero": svuota cliente + mq, mantiene i default tecnici.
 function clearNativeForm() {
   const f = ensurePreventivoForm();
+  // Numero nuovo = preventivo nuovo: non è più la modifica di uno salvato.
+  state.quoteEditing = null;
   Object.assign(f, { nome: "", cognome: "", citta: "", tel: "", email: "", ragione: "", sqm: 0, excludedMaterials: [], materialOverrides: {}, plannerMaterialItems: null, accessories: [], extraWorks: [], quoteNumber: "" });
   // quoteNumber vuoto → renderNativePreventivoForm ne assegna uno nuovo dal server.
   if (state.currentView === "sales-generator") renderNativePreventivoForm();
