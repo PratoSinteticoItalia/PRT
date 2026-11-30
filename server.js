@@ -1519,6 +1519,24 @@ async function ensureRelationalSchema() {
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
       CREATE INDEX IF NOT EXISTS sales_request_documents_request_idx ON sales_request_documents (request_id);
+      -- Progetti Garden Planner salvati nella cartella (30 nov 2026): data =
+      -- stato completo del disegno per riaprirlo (aree, rotoli, bordure, fondo,
+      -- trasferta, materiali extra); summary = m² e metri per l'elenco;
+      -- preview = PNG della tavola. Li vede e modifica tutto l'ufficio.
+      CREATE TABLE IF NOT EXISTS garden_projects (
+        id TEXT PRIMARY KEY,
+        request_id TEXT NOT NULL,
+        name TEXT,
+        data JSONB NOT NULL DEFAULT '{}',
+        summary JSONB NOT NULL DEFAULT '{}',
+        preview BYTEA,
+        author_id TEXT,
+        author_name TEXT,
+        updated_by_name TEXT,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS garden_projects_request_idx ON garden_projects (request_id);
 
       -- ─────────────────────────────────────────────────────────────────────
       -- Sistema Presenze (timesheet) — dipendenti aziendali (warehouse,
@@ -11692,6 +11710,44 @@ function sanitizeAttachmentName(name = "", fallbackExtension = "") {
   return trimmed.replace(/[^\w.\- ]+/g, "_");
 }
 
+// Progetto Garden Planner dalla richiesta del planner: dati del disegno
+// (oggetto, max 3 MB), riepilogo numerico per la cartella, anteprima PNG
+// facoltativa (max 1,5 MB). Il nome resta vuoto se non arriva (PUT: si tiene).
+function readGardenProjectInput(body = {}) {
+  const data = body.data;
+  if (!data || typeof data !== "object" || Array.isArray(data)) return { error: "Dati del progetto mancanti." };
+  if (JSON.stringify(data).length > 3 * 1024 * 1024) return { error: "Progetto troppo grande per essere salvato." };
+  const summary = {};
+  ["turfM2", "pavingM2", "preparedM2", "perimeterM", "borderM", "areas"].forEach((key) => {
+    const value = Number(body.summary?.[key]);
+    if (Number.isFinite(value) && value >= 0) summary[key] = Math.round(value * 100) / 100;
+  });
+  let preview = null;
+  if (body.previewPng) {
+    const parsed = parseDataUrl(body.previewPng);
+    const buffer = parsed?.buffer;
+    const isPng = buffer?.length > 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    if (isPng && buffer.length <= 1.5 * 1024 * 1024) preview = buffer;
+  }
+  const name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  return { data, summary, preview, name };
+}
+
+function toGardenProject(row = {}, { full = false } = {}) {
+  return {
+    id: row.id,
+    requestId: row.request_id,
+    name: row.name || "",
+    summary: row.summary || {},
+    hasPreview: Boolean(row.preview || row.has_preview),
+    authorName: row.author_name || "",
+    updatedByName: row.updated_by_name || "",
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    ...(full ? { data: row.data || {} } : {}),
+  };
+}
+
 function parseDataUrl(value = "") {
   // Il tipo MIME può avere più parametri oltre a charset (es. "audio/webm;codecs=opus"
   // dalle note vocali registrate con MediaRecorder) — matcha una sequenza di
@@ -18870,7 +18926,8 @@ async function handleApi(req, res, url) {
   // Solo ufficio. Un preventivo privato lo vedono chi l'ha fatto e chi ha il
   // permesso "vede tutti i preventivi"; ai colleghi la cartella mostra solo
   // che esiste (numero, autore, data), senza importo né PDF.
-  if (url.pathname === "/api/quotes" || url.pathname.startsWith("/api/quotes/") || /^\/api\/sales\/requests\/[^/]+\/(folder|documents)(\/|$)/.test(url.pathname)) {
+  if (url.pathname === "/api/quotes" || url.pathname.startsWith("/api/quotes/") || /^\/api\/sales\/requests\/[^/]+\/(folder|documents)(\/|$)/.test(url.pathname)
+    || url.pathname === "/api/garden-projects" || url.pathname.startsWith("/api/garden-projects/")) {
     if (!currentUser) return sendJson(res, 401, { error: "unauthorized" });
     if (currentUser.role !== "office") return sendJson(res, 403, { error: "forbidden" });
     if (!USE_POSTGRES) return sendJson(res, 503, { error: "La cartella cliente richiede il database." });
@@ -19106,6 +19163,25 @@ async function handleApi(req, res, url) {
           request: requestStatusChanged ? { id: row.request_id, status: QUOTE_ACCEPTED_REQUEST_STATUS } : null,
         });
       }
+      if (req.method === "DELETE") {
+        // Preventivo errato: ?scope=revision toglie solo questa versione,
+        // altrimenti il numero intero con tutte le revisioni. Eliminazione
+        // definitiva (riga + PDF), resta traccia nello storico della richiesta.
+        const mine = String(row.author_id) === String(currentUser.id);
+        if (!mine && !seeAll) return sendJson(res, 403, { error: "Solo chi ha fatto il preventivo può eliminarlo." });
+        const onlyRevision = url.searchParams.get("scope") === "revision";
+        const deleted = onlyRevision
+          ? await pool.query("DELETE FROM sales_quotes WHERE id = $1 RETURNING id, revision, pdf", [row.id])
+          : await pool.query("DELETE FROM sales_quotes WHERE number = $1 RETURNING id, revision, pdf", [row.number]);
+        scheduleAttachmentAssetRemoval(deleted.rows.map((item) => item.pdf), "quote_pdf_delete_failed");
+        const count = deleted.rows.length;
+        writeAuditLog("sales_request", row.request_id, "quote_deleted", {
+          text: onlyRevision
+            ? `Preventivo ${quoteLabel(row.number, row.revision)} eliminato (solo questa versione)`
+            : `Preventivo ${row.number} eliminato${count > 1 ? ` con tutte le ${count} versioni` : ""}`,
+        }, currentUser.email || null).catch(() => {});
+        return sendJson(res, 200, { ok: true, deleted: count, number: row.number, requestId: row.request_id });
+      }
       return sendJson(res, 405, { error: "method_not_allowed" });
     }
 
@@ -19114,11 +19190,13 @@ async function handleApi(req, res, url) {
     const folderMatch = url.pathname.match(/^\/api\/sales\/requests\/([^/]+)\/folder$/);
     if (folderMatch && req.method === "GET") {
       const requestId = decodeURIComponent(folderMatch[1]);
-      const [quoteRows, documentRows, surveyRows, requestRows] = await Promise.all([
+      const [quoteRows, documentRows, surveyRows, requestRows, projectRows] = await Promise.all([
         pool.query("SELECT * FROM sales_quotes WHERE request_id = $1 ORDER BY created_at DESC, revision DESC", [requestId]),
         pool.query("SELECT id, name, type, size, uploaded_by_name, created_at FROM sales_request_documents WHERE request_id = $1 ORDER BY created_at DESC", [requestId]),
         pool.query("SELECT id, status, crew_name, scheduled_date, scheduled_time, measured_sqm, updated_at FROM site_surveys WHERE sales_request_id = $1 ORDER BY created_at DESC", [requestId]),
         pool.query("SELECT linked_order_id FROM sales_requests WHERE id = $1", [requestId]),
+        pool.query(`SELECT id, request_id, name, summary, (preview IS NOT NULL) AS has_preview, author_name, updated_by_name, created_at, updated_at
+          FROM garden_projects WHERE request_id = $1 ORDER BY updated_at DESC`, [requestId]),
       ]);
       const byNumber = new Map();
       quoteRows.rows.forEach((row) => {
@@ -19139,6 +19217,7 @@ async function handleApi(req, res, url) {
       return sendJson(res, 200, {
         canSeeAll: seeAll,
         quotes,
+        projects: projectRows.rows.map((row) => toGardenProject(row)),
         documents: documentRows.rows.map((row) => ({ id: row.id, name: row.name, type: row.type, size: Number(row.size || 0), uploadedByName: row.uploaded_by_name || "", createdAt: row.created_at })),
         surveys: surveyRows.rows.map((row) => ({ id: row.id, status: row.status, crewName: row.crew_name || "", scheduledDate: row.scheduled_date, scheduledTime: row.scheduled_time || "", measuredSqm: row.measured_sqm == null ? null : Number(row.measured_sqm) })),
         order: order ? { id: order.id, label: String(order.name || order.orderNumber || order.id), status: order.operations?.warehouse?.status || order.fulfillmentStatus || "" } : (linkedOrderId ? { id: linkedOrderId, label: linkedOrderId, status: "" } : null),
@@ -19185,6 +19264,82 @@ async function handleApi(req, res, url) {
           writeAuditLog("sales_request", requestId, "document_removed", { text: `Documento eliminato: ${document.name}` }, currentUser.email || null).catch(() => {});
           return sendJson(res, 200, { ok: true });
         }
+      }
+      return sendJson(res, 405, { error: "method_not_allowed" });
+    }
+
+    // Progetti Garden Planner nella cartella (30 nov 2026). POST crea, PUT
+    // sovrascrive (con controllo: se un collega l'ha salvato dopo che lo hai
+    // aperto risponde 409, salvo force), DELETE elimina, /preview = PNG.
+    if (url.pathname === "/api/garden-projects" && req.method === "POST") {
+      const body = await readBody(req, { maxBytes: 8 * 1024 * 1024 });
+      const requestId = String(body.requestId || "").trim();
+      if (!requestId) return sendJson(res, 400, { error: "Scegli il cliente a cui salvare il progetto." });
+      const requestRows = await pool.query("SELECT id FROM sales_requests WHERE id = $1", [requestId]);
+      if (!requestRows.rowCount) return sendJson(res, 404, { error: "Richiesta cliente non trovata." });
+      const input = readGardenProjectInput(body);
+      if (input.error) return sendJson(res, 400, { error: input.error });
+      const id = randomUUID();
+      const name = input.name || "Progetto Garden Planner";
+      const authorName = String(currentUser.name || currentUser.email || "");
+      const { rows } = await pool.query(
+        `INSERT INTO garden_projects (id, request_id, name, data, summary, preview, author_id, author_name, updated_by_name)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8) RETURNING *`,
+        [id, requestId, name, JSON.stringify(input.data), JSON.stringify(input.summary), input.preview, String(currentUser.id), authorName],
+      );
+      writeAuditLog("sales_request", requestId, "garden_project_saved", { text: `Progetto Garden Planner salvato: ${name}` }, currentUser.email || null).catch(() => {});
+      return sendJson(res, 200, { ok: true, project: toGardenProject(rows[0]) });
+    }
+    const gardenMatch = url.pathname.match(/^\/api\/garden-projects\/([^/]+)(\/preview)?$/);
+    if (gardenMatch) {
+      const { rows } = await pool.query("SELECT * FROM garden_projects WHERE id = $1", [decodeURIComponent(gardenMatch[1])]);
+      const row = rows[0];
+      if (!row) return sendJson(res, 404, { error: "Progetto non trovato: forse è stato eliminato." });
+      if (gardenMatch[2]) {
+        if (req.method !== "GET" || !row.preview) return sendJson(res, 404, { error: "not_found" });
+        res.writeHead(200, { "Content-Type": "image/png", "Content-Length": String(row.preview.length), "Cache-Control": "private, max-age=86400" });
+        res.end(row.preview);
+        return;
+      }
+      if (req.method === "GET") {
+        const requestRows = await pool.query("SELECT id, first_name, last_name, company, city, phone, email, customer_type FROM sales_requests WHERE id = $1", [row.request_id]);
+        const request = requestRows.rows[0];
+        return sendJson(res, 200, {
+          project: toGardenProject(row, { full: true }),
+          request: request ? {
+            id: request.id,
+            name: String(request.company || "").trim() || [request.first_name, request.last_name].map((part) => String(part || "").trim()).filter(Boolean).join(" "),
+            city: request.city || "",
+            phone: request.phone || "",
+            email: request.email || "",
+            customerType: request.customer_type || "",
+          } : null,
+        });
+      }
+      if (req.method === "PUT") {
+        const body = await readBody(req, { maxBytes: 8 * 1024 * 1024 });
+        const baseTime = Date.parse(String(body.baseUpdatedAt || ""));
+        if (body.force !== true && Number.isFinite(baseTime) && new Date(row.updated_at).getTime() > baseTime + 1) {
+          return sendJson(res, 409, {
+            error: `${row.updated_by_name || "Un collega"} ha salvato questo progetto dopo che l'hai aperto.`,
+            conflict: true,
+            updatedByName: row.updated_by_name || "",
+            updatedAt: row.updated_at,
+          });
+        }
+        const input = readGardenProjectInput(body);
+        if (input.error) return sendJson(res, 400, { error: input.error });
+        const { rows: updated } = await pool.query(
+          `UPDATE garden_projects SET data = $2, summary = $3, preview = COALESCE($4, preview), name = COALESCE($5, name),
+             updated_by_name = $6, updated_at = NOW() WHERE id = $1 RETURNING *`,
+          [row.id, JSON.stringify(input.data), JSON.stringify(input.summary), input.preview, input.name || null, String(currentUser.name || currentUser.email || "")],
+        );
+        return sendJson(res, 200, { ok: true, project: toGardenProject(updated[0]) });
+      }
+      if (req.method === "DELETE") {
+        await pool.query("DELETE FROM garden_projects WHERE id = $1", [row.id]);
+        writeAuditLog("sales_request", row.request_id, "garden_project_deleted", { text: `Progetto Garden Planner eliminato: ${row.name || ""}` }, currentUser.email || null).catch(() => {});
+        return sendJson(res, 200, { ok: true, requestId: row.request_id });
       }
       return sendJson(res, 405, { error: "method_not_allowed" });
     }

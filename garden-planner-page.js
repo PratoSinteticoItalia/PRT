@@ -95,7 +95,7 @@ const DEFAULT_TRAVEL_SETTINGS = {
 const ESTIMATED_TOLL_RATE_CLASS_B = 0.088;
 const GARDEN_PLANNER_PREFILL_STORAGE_KEY = "garden-planner-quote-bridge-v1";
 const GARDEN_PLANNER_REQUEST_PREFILL_STORAGE_KEY = "garden-planner-request-prefill-v1";
-const APP_SHELL_VERSION = "20261130-rivenditori";
+const APP_SHELL_VERSION = "20261130-progetti-cartella-2";
 
 const DECO_CATALOG = [
   { id: "detergente_prato", name: "Detergente prato sintetico", unit: "pz", pricePerUnit: 12.9, defaultQty: 0, cat: "Cura del prato", note: "Flacone pronto uso" },
@@ -144,6 +144,99 @@ function readGardenPlannerRequestPrefill() {
     return parsed && typeof parsed === "object" ? parsed : null;
   } catch {
     return null;
+  }
+}
+
+/* ── Progetti salvati nella cartella del cliente (30 nov 2026) ──────────
+   Prima il planner non salvava niente: il disegno viveva finché la pagina
+   restava aperta. Ora l'ufficio lo salva nella Cartella di un cliente o
+   rivenditore (tabella garden_projects) e lo riapre con ?project=<id>. */
+function readGardenProjectIdFromUrl() {
+  if (typeof window === "undefined") return "";
+  return String(new URLSearchParams(window.location.search || "").get("project") || "").trim();
+}
+
+async function gardenApi(path, { method = "GET", body } = {}) {
+  const response = await fetch(path, {
+    method,
+    credentials: "same-origin",
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let payload = null;
+  try { payload = await response.json(); } catch {}
+  if (!response.ok) {
+    const error = new Error(payload?.error || `Errore ${response.status}`);
+    error.status = response.status;
+    error.payload = payload;
+    throw error;
+  }
+  return payload;
+}
+
+function gardenRequestDisplayName(item = {}) {
+  const company = String(item.company || "").trim();
+  const person = [item.name, item.surname].map((part) => String(part || "").trim()).filter(Boolean).join(" ");
+  return company || person || "Cliente senza nome";
+}
+
+// Aree salvate: forma garantita anche se il salvataggio è di una versione
+// precedente del planner (campi nuovi presi dai valori di base).
+function restorePlannerAreas(list) {
+  if (!Array.isArray(list) || !list.length) return null;
+  const areas = list
+    .filter((item) => item && typeof item === "object")
+    .map((item) => ({
+      ...createPlannerArea(item.kind),
+      ...item,
+      id: String(item.id || createPlannerArea().id),
+      points: Array.isArray(item.points) ? item.points.filter((pt) => Number.isFinite(Number(pt?.x)) && Number.isFinite(Number(pt?.y))) : [],
+      rolls: Array.isArray(item.rolls) ? item.rolls : [],
+      closed: Boolean(item.closed),
+    }));
+  return areas.length ? areas : null;
+}
+
+function formatGardenSavedTime(value) {
+  const date = new Date(value || "");
+  if (Number.isNaN(date.getTime())) return "";
+  const time = date.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  return date.toDateString() === new Date().toDateString()
+    ? `alle ${time}`
+    : `il ${date.toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" })}`;
+}
+
+// Anteprima per la Cartella: la tavola del report cliente (SVG) disegnata su
+// un canvas e salvata come PNG. Se non c'è ancora un perimetro chiuso o il
+// browser non ci riesce, si salva senza anteprima.
+async function renderGardenSketchPng(maxWidth = 720) {
+  try {
+    // Planimetria quotata del report cliente (ClientPlanDrawing, sempre nel
+    // DOM anche se nascosta); in mancanza, la tavola tecnica.
+    const svg = document.querySelector("svg[data-gp-sketch='client']") || document.querySelector("svg[data-gp-sketch]");
+    const box = svg?.viewBox?.baseVal;
+    if (!svg || !box?.width || !box?.height) return "";
+    const scale = Math.min(2, maxWidth / box.width);
+    const width = Math.round(box.width * scale);
+    const height = Math.round(box.height * scale);
+    const clone = svg.cloneNode(true);
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("width", String(width));
+    clone.setAttribute("height", String(height));
+    clone.style.fontFamily = "Arial, Helvetica, sans-serif";
+    const image = new Image();
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, width, height);
+    context.drawImage(image, 0, 0, width, height);
+    return canvas.toDataURL("image/png");
+  } catch {
+    return "";
   }
 }
 
@@ -2591,7 +2684,7 @@ function ClientPlanDrawing({polygons,rolls=[],borders=[]}) {
     return {...e,a,b,label:best,offset:bestOffset};
   });
   const bar=[.5,1,2,5,10,20,50].reduce((best,v)=>Math.abs(v*scale-110)<Math.abs(best*scale-110)?v:best,.5);
-  return <svg role="img" aria-label="Planimetria quotata del progetto, misure in metri" width="100%" viewBox={`0 0 ${W} ${H}`} style={{display:'block',fontFamily:'Arial, Helvetica, sans-serif',background:'#fff'}}>
+  return <svg data-gp-sketch="client" role="img" aria-label="Planimetria quotata del progetto, misure in metri" width="100%" viewBox={`0 0 ${W} ${H}`} style={{display:'block',fontFamily:'Arial, Helvetica, sans-serif',background:'#fff'}}>
     <defs>
       <pattern id="client-plan-grid" width={scale} height={scale} patternUnits="userSpaceOnUse" x={ox} y={oy}><path d={`M ${scale} 0 H 0 V ${scale}`} fill="none" stroke="#e9eef2" strokeWidth=".65"/></pattern>
       <pattern id="client-plan-turf" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#edf4ec"/><path d="M0 8L8 0" stroke="#c4d9c5" strokeWidth=".6"/></pattern>
@@ -2819,7 +2912,7 @@ function TechnicalSketch({ shape, dims, customPts, customClosed, customAreas = [
           Pianta del giardino
         </div>
       )}
-      <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ display: "block" }}>
+      <svg data-gp-sketch="1" width="100%" viewBox={`0 0 ${W} ${H}`} style={{ display: "block" }}>
         <defs>
           <pattern id={turfPatternId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(15)">
             <rect width="6" height="6" fill={isClientVariant ? "#e4f0e2" : (B.primary + "14")} />
@@ -3645,6 +3738,31 @@ function GpChromeStyles() {
       }
       .gp-topbar-chip b { font-size: 13px; color: ${B.dark}; font-weight: 800; }
       .gp-topbar-spacer { flex: 1; }
+      .gp-save { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 0; }
+      .gp-save-buttons { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+      .gp-save-btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #2f9e61; background: #2f9e61; color: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+      .gp-save-btn.is-ghost { background: transparent; border-color: rgba(255,255,255,.35); color: #e6eef6; font-weight: 600; }
+      .gp-save-btn:disabled { opacity: .6; cursor: progress; }
+      .gp-save-status { font-size: 11px; color: #b9cadb; max-width: 380px; text-align: right; overflow-wrap: anywhere; }
+      .gp-save-status.is-dirty { color: #ffd479; }
+      .gp-save-status.is-error { color: #ffb4a8; }
+      .gp-modal-backdrop { position: fixed; inset: 0; background: rgba(15,30,22,.45); display: flex; align-items: flex-start; justify-content: center; padding: 8vh 16px 16px; z-index: 50; }
+      .gp-modal { width: min(460px, 100%); background: #fff; border-radius: 12px; padding: 18px 18px 14px; box-shadow: 0 18px 50px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 6px; max-height: 84vh; overflow: auto; }
+      .gp-modal h3 { margin: 0; font-size: 16px; color: ${B.dark}; }
+      .gp-modal-hint { margin: 0 0 6px; font-size: 12px; color: ${B.textMuted}; line-height: 1.45; }
+      .gp-modal-input { box-sizing: border-box; width: 100%; padding: 9px 10px; border: 1px solid ${B.border}; border-radius: 8px; font: inherit; font-size: 13px; margin-bottom: 6px; }
+      .gp-modal-request { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px; border-radius: 8px; background: ${B.light}; font-size: 13px; margin-bottom: 6px; }
+      .gp-modal-request button, .gp-modal-new button, .gp-modal-cancel { border: 1px solid ${B.border}; background: #fff; border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 12px; cursor: pointer; color: ${B.dark}; }
+      .gp-modal-results { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+      .gp-modal-results button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border: 1px solid ${B.borderLight}; background: #fff; border-radius: 8px; padding: 8px 10px; cursor: pointer; font: inherit; }
+      .gp-modal-results button:hover { border-color: ${B.primary}; background: ${B.light}; }
+      .gp-modal-results b { font-size: 13px; color: ${B.dark}; }
+      .gp-modal-results em { font-style: normal; font-size: 10.5px; font-weight: 700; color: #2c5aa8; background: #ebf1fc; border-radius: 999px; padding: 1px 7px; margin-left: 6px; }
+      .gp-modal-results span, .gp-modal-results p { font-size: 11.5px; color: ${B.textMuted}; margin: 0; }
+      .gp-modal-new { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+      .gp-modal-link { border: 0; background: none; color: ${B.primary}; font: inherit; font-size: 12px; cursor: pointer; padding: 2px 0; text-align: left; }
+      .gp-modal-error { margin: 2px 0; font-size: 12px; color: ${B.danger}; }
+      .gp-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 
       .gp-workspace { display: flex; gap: 14px; align-items: flex-start; }
       .gp-rail {
@@ -3771,7 +3889,7 @@ function GpChromeStyles() {
 
 // Barra in alto: identità progetto + superficie + toggle anteprima + CTA
 // principale (prima in fondo pagina, ora sempre visibile).
-function GpTopBar({ client, address, area, previewMode, onSetPreviewMode, onOpenGenerator, canOpenGenerator }) {
+function GpTopBar({ client, address, area, previewMode, onSetPreviewMode, onOpenGenerator, canOpenGenerator, canSave = false, savedProject = null, saveBusy = false, saveStatus = "", saveTone = "", onSave, onSaveAsNew }) {
   return (
     <div className="gp-topbar">
       <div className="gp-topbar-id">
@@ -3782,6 +3900,19 @@ function GpTopBar({ client, address, area, previewMode, onSetPreviewMode, onOpen
         <div className="gp-topbar-chip">Superficie <b>{area > 0 ? fmt(area, 1) + " m²" : "—"}</b></div>
       </div>
       <div className="gp-topbar-spacer" />
+      {canSave && (
+        <div className="gp-save">
+          <div className="gp-save-buttons">
+            <button type="button" className="gp-save-btn" onClick={() => onSave()} disabled={saveBusy}>
+              {saveBusy ? "Salvo…" : savedProject ? "Salva" : "Salva nella cartella"}
+            </button>
+            {savedProject && (
+              <button type="button" className="gp-save-btn is-ghost" onClick={onSaveAsNew} disabled={saveBusy}>Salva come nuovo</button>
+            )}
+          </div>
+          {saveStatus ? <span className={`gp-save-status ${saveTone ? `is-${saveTone}` : ""}`} role="status">{saveStatus}</span> : null}
+        </div>
+      )}
       <div className="gp-preview-toggle">
         <button type="button" className={previewMode ? "" : "is-active"} onClick={() => onSetPreviewMode(false)}>Pianta tecnica</button>
         <button type="button" className={previewMode ? "is-active" : ""} onClick={() => onSetPreviewMode(true)}>Materiali</button>
@@ -3971,9 +4102,13 @@ function GpPavingPicker({ activeAreaKind, activeTileSize, activeTileLayout, onUp
 /* ═══════════════════════════════════════════
    MAIN APP
    ═══════════════════════════════════════════ */
-function GardenPlanner() {
+function GardenPlanner({ initialProject = null, initialRequest = null, loadError = "" }) {
+  // Progetto riaperto dalla Cartella: tutto lo stato del disegno parte da lì.
+  const initialData = initialProject?.data && typeof initialProject.data === "object" ? initialProject.data : null;
   const [viewerRole, setViewerRole] = useState("crew");
-  const [projectInfo, setProjectInfo] = useState(getInitialProjectInfo);
+  const [projectInfo, setProjectInfo] = useState(() => (initialData?.projectInfo && typeof initialData.projectInfo === "object"
+    ? { ...getInitialProjectInfo(), ...initialData.projectInfo }
+    : getInitialProjectInfo()));
   // Id della richiesta CRM che ha aperto questo Garden Planner (se aperto da
   // "Apri nel Garden Planner" su una richiesta) — letto una sola volta al
   // mount, come projectInfo. Usato SOLO per verificare l'associazione reale
@@ -3982,12 +4117,24 @@ function GardenPlanner() {
   // e, se non combaciano (o se è vuoto: disegno libero, mai aperto da una
   // richiesta), mostra uno stato esplicito invece di allegare in automatico
   // l'ultimo disegno aperto nel browser (richiesto dall'utente il 29 set).
-  const [sourceRequestId] = useState(() => String(readGardenPlannerRequestPrefill()?.requestId || "").trim());
-  const [travel, setTravel] = useState(DEFAULT_TRAVEL_SETTINGS);
+  // Un progetto salvato porta la sua richiesta; salvando un disegno libero in
+  // una cartella, la richiesta diventa quella scelta (setSourceRequestId).
+  const [sourceRequestId, setSourceRequestId] = useState(() => String(initialProject?.requestId || readGardenPlannerRequestPrefill()?.requestId || "").trim());
+  const [sourceRequestName, setSourceRequestName] = useState(() => String(initialRequest?.name || readGardenPlannerRequestPrefill()?.client || "").trim());
+  const [travel, setTravel] = useState(() => (initialData?.travel && typeof initialData.travel === "object"
+    ? { ...DEFAULT_TRAVEL_SETTINGS, ...initialData.travel, routeLoading: false }
+    : DEFAULT_TRAVEL_SETTINGS));
+  // Km e caselli salvati (anche corretti a mano) non vanno ricalcolati
+  // all'apertura: il percorso si ricalcola solo se poi cambia l'indirizzo.
+  const keepSavedRouteRef = useRef(Number(initialData?.travel?.kmTotal) > 0);
   const initialArea = useMemo(() => createPlannerArea(), []);
+  const restoredAreas = useMemo(() => restorePlannerAreas(initialData?.plannerAreas), []);
   const shape = "custom";
-  const [plannerAreas, setPlannerAreas] = useState(() => [initialArea]);
-  const [activeAreaId, setActiveAreaId] = useState(() => initialArea.id);
+  const [plannerAreas, setPlannerAreas] = useState(() => restoredAreas || [initialArea]);
+  const [activeAreaId, setActiveAreaId] = useState(() => {
+    const areas = restoredAreas || [initialArea];
+    return areas.some((areaItem) => areaItem.id === initialData?.activeAreaId) ? initialData.activeAreaId : areas[0].id;
+  });
   const [pendingOffcut,setPendingOffcut]=useState(null);
   const [cutHistory,setCutHistory]=useState(null);
   const [moveHistory,setMoveHistory]=useState(null);
@@ -4001,12 +4148,13 @@ function GardenPlanner() {
     setCutHistory({before:plannerAreas,after});setPlannerAreas(after);setPendingOffcut(null);
   };
 
-  const [borderSegments,setBorderSegments]=useState([]);
-  const [borderType, setBorderType] = useState("pvc");
+  const [borderSegments,setBorderSegments]=useState(() => (Array.isArray(initialData?.borderSegments) ? initialData.borderSegments : []));
+  const [borderType, setBorderType] = useState(() => (BORDER_TYPES.some((type) => type.id === initialData?.borderType) ? initialData.borderType : "pvc"));
   const selectedBorderEdges = [];
-  const [substrate, setSubstrate] = useState({ scavoCm: 10, drenateCm: 5, sabbiaCm: 3 });
-  const [decoItems, setDecoItems] = useState({});
-  const [regionalPricing, setRegionalPricing] = useState(() => getRegionalMaterialPricing(""));
+  const [substrate, setSubstrate] = useState(() => ({ scavoCm: 10, drenateCm: 5, sabbiaCm: 3, ...(initialData?.substrate && typeof initialData.substrate === "object" ? initialData.substrate : {}) }));
+  const [decoItems, setDecoItems] = useState(() => (initialData?.decoItems && typeof initialData.decoItems === "object" ? initialData.decoItems : {}));
+  // Si salva solo la regione: i prezzi si rileggono dal listino attuale.
+  const [regionalPricing, setRegionalPricing] = useState(() => getRegionalMaterialPricing(initialData?.region || ""));
   const safeDims = useMemo(() => ({ a: 0, b: 0, c: 0, d: 0 }), []);
   const activeArea = useMemo(
     () => plannerAreas.find((area) => area.id === activeAreaId) || plannerAreas[0] || createPlannerArea(),
@@ -4181,6 +4329,10 @@ function GardenPlanner() {
 
 
   useEffect(() => {
+    if (keepSavedRouteRef.current) {
+      keepSavedRouteRef.current = false;
+      return undefined;
+    }
     const origin = String(travel.departureBase || "").trim();
     const destination = String(projectInfo.address || "").trim();
     if (!origin || !destination) {
@@ -4252,6 +4404,243 @@ function GardenPlanner() {
       active = false;
     };
   }, []);
+
+  // ── Salvataggio nella cartella del cliente ─────────────────────────────
+  const [savedProject, setSavedProject] = useState(() => (initialProject?.id ? {
+    id: initialProject.id,
+    name: initialProject.name || "Progetto Garden Planner",
+    requestId: initialProject.requestId,
+    requestName: String(initialRequest?.name || "").trim(),
+    updatedAt: initialProject.updatedAt,
+  } : null));
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [saveNote, setSaveNote] = useState(() => (loadError ? { tone: "error", text: `Non riesco ad aprire il progetto salvato: ${loadError}` } : null));
+  const [saveDialog, setSaveDialog] = useState(null);
+  const searchTimerRef = useRef(0);
+  // "Modifiche non salvate": confronto con il disegno all'apertura o
+  // all'ultimo salvataggio. Il percorso calcolato in automatico non conta.
+  const buildContentKey = (info) => JSON.stringify({ projectInfo: info, plannerAreas, borderSegments, borderType, substrate, decoItems });
+  const contentKey = useMemo(
+    () => buildContentKey(projectInfo),
+    [projectInfo, plannerAreas, borderSegments, borderType, substrate, decoItems],
+  );
+  const savedKeyRef = useRef(null);
+  if (savedKeyRef.current === null) savedKeyRef.current = contentKey;
+  const dirty = contentKey !== savedKeyRef.current;
+  const canSaveProject = viewerRole === "office";
+  const embeddedInApp = useMemo(() => {
+    try { return window.parent !== window && window.parent.location.origin === window.location.origin; } catch { return false; }
+  }, []);
+
+  // L'app legge questo stato prima di sostituire il disegno aperto con un
+  // altro (nuova richiesta o altro progetto): chiede conferma solo se serve.
+  useEffect(() => {
+    window.__psiGardenPlanner = { dirty, projectId: savedProject?.id || "" };
+  }, [dirty, savedProject]);
+  useEffect(() => {
+    if (embeddedInApp || !dirty || !canSaveProject) return undefined;
+    const warn = (event) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [embeddedInApp, dirty, canSaveProject]);
+
+  const buildProjectPayload = async (info = projectInfo) => ({
+    data: {
+      version: 1,
+      projectInfo: info,
+      travel: { ...travel, routeLoading: false },
+      plannerAreas,
+      activeAreaId,
+      borderSegments,
+      borderType,
+      substrate,
+      decoItems,
+      region: regionalPricing?.fromRegionList ? regionalPricing.region : "",
+    },
+    summary: {
+      turfM2: turfArea,
+      pavingM2: pavingNeedsByArea.reduce((sum, item) => sum + (Number(item.areaM2) || 0), 0),
+      preparedM2: area,
+      perimeterM: perimeter,
+      borderM: selectedBorderMeters,
+      areas: completedAreas.length,
+    },
+    previewPng: await renderGardenSketchPng(),
+  });
+
+  const afterProjectSaved = (project, request, keyAtSave) => {
+    savedKeyRef.current = keyAtSave;
+    setSavedProject({
+      id: project.id,
+      name: project.name,
+      requestId: project.requestId,
+      requestName: request?.name || "",
+      updatedAt: project.updatedAt,
+    });
+    setSourceRequestId(project.requestId);
+    setSourceRequestName(request?.name || "");
+    setSaveNote({ tone: "ok", text: `Salvato ${formatGardenSavedTime(project.updatedAt || new Date())}` });
+    // Il generatore riconosce il cliente del disegno da qui (anche se non è
+    // nella pagina di Richieste caricata). Se c'è già quello della stessa
+    // richiesta, scritto dall'app con telefono ed email, resta quello.
+    try {
+      const current = JSON.parse(window.localStorage.getItem(GARDEN_PLANNER_REQUEST_PREFILL_STORAGE_KEY) || "null");
+      if (String(current?.requestId || "") !== String(project.requestId)) window.localStorage.setItem(GARDEN_PLANNER_REQUEST_PREFILL_STORAGE_KEY, JSON.stringify({
+        runId: Date.now(),
+        source: "sales-request",
+        requestId: project.requestId,
+        client: request?.name || "",
+        city: request?.city || "",
+        phone: request?.phone || "",
+        email: request?.email || "",
+        createdAt: new Date().toISOString(),
+      }));
+    } catch {}
+    if (embeddedInApp) {
+      try { window.parent.postMessage({ type: "psi:garden-planner:project-saved", requestId: project.requestId, projectId: project.id }, window.location.origin); } catch {}
+    }
+  };
+
+  // "Salva": aggiorna il progetto aperto; se il disegno non è ancora in una
+  // cartella apre la finestra per scegliere nome e cliente.
+  const handleSaveProject = async ({ force = false } = {}) => {
+    if (saveBusy) return;
+    if (!savedProject) {
+      setSaveDialog({
+        mode: "new",
+        name: `Progetto del ${formatItDate(getLocalISODate())}`,
+        request: sourceRequestId ? { id: sourceRequestId, name: sourceRequestName || projectInfo.client || "cliente collegato" } : null,
+        query: "",
+        results: [],
+        searching: !sourceRequestId,
+        error: "",
+      });
+      return;
+    }
+    setSaveBusy(true);
+    const keyAtSave = contentKey;
+    try {
+      const payload = await buildProjectPayload();
+      const result = await gardenApi(`/api/garden-projects/${encodeURIComponent(savedProject.id)}`, {
+        method: "PUT",
+        body: { ...payload, baseUpdatedAt: savedProject.updatedAt, force },
+      });
+      afterProjectSaved(result.project, { id: savedProject.requestId, name: savedProject.requestName }, keyAtSave);
+    } catch (error) {
+      if (error.status === 409 && error.payload?.conflict) {
+        setSaveBusy(false);
+        if (window.confirm(`${error.message}\n\nSovrascrivere con il tuo disegno? Con Annulla non si perde niente: puoi usare «Salva come nuovo».`)) {
+          await handleSaveProject({ force: true });
+        }
+        return;
+      }
+      if (error.status === 404) {
+        setSavedProject(null);
+        setSaveNote({ tone: "error", text: "Il progetto è stato eliminato dalla cartella: premi «Salva nella cartella» per salvarlo di nuovo." });
+      } else {
+        setSaveNote({ tone: "error", text: `Salvataggio non riuscito: ${error.message}` });
+      }
+    }
+    setSaveBusy(false);
+  };
+
+  const handleSaveProjectAsNew = () => {
+    if (saveBusy || !savedProject) return;
+    setSaveDialog({
+      mode: "copy",
+      name: `${savedProject.name} (variante)`,
+      request: { id: savedProject.requestId, name: savedProject.requestName || "cliente collegato" },
+      query: "",
+      results: [],
+      searching: false,
+      error: "",
+    });
+  };
+
+  const searchSaveRequests = (query) => {
+    setSaveDialog((prev) => (prev ? { ...prev, query, error: "" } : prev));
+    window.clearTimeout(searchTimerRef.current);
+    const q = String(query || "").trim();
+    if (q.length < 2) {
+      setSaveDialog((prev) => (prev ? { ...prev, results: [] } : prev));
+      return;
+    }
+    searchTimerRef.current = window.setTimeout(async () => {
+      try {
+        const result = await gardenApi(`/api/sales/requests?q=${encodeURIComponent(q)}&limit=8&includeStats=0`);
+        const items = Array.isArray(result?.items) ? result.items : [];
+        setSaveDialog((prev) => (prev && prev.query === query ? { ...prev, results: items } : prev));
+      } catch (error) {
+        setSaveDialog((prev) => (prev ? { ...prev, results: [], error: error.message } : prev));
+      }
+    }, 250);
+  };
+
+  const pickSaveRequest = (item) => {
+    setSaveDialog((prev) => (prev ? {
+      ...prev,
+      searching: false,
+      request: { id: item.id, name: gardenRequestDisplayName(item), city: item.city || "", phone: item.phone || "", email: item.email || "", dealer: item.customerType === "rivenditore" },
+    } : prev));
+  };
+
+  const createSaveRequest = async (customerType = "") => {
+    const name = String(saveDialog?.query || projectInfo.client || "").trim();
+    if (!name) {
+      setSaveDialog((prev) => (prev ? { ...prev, error: "Scrivi il nome nella ricerca (o nei Dati progetto) per creare la scheda." } : prev));
+      return;
+    }
+    try {
+      const record = await gardenApi("/api/sales/requests", {
+        method: "POST",
+        body: {
+          name,
+          surname: "",
+          company: customerType === "rivenditore" ? name : "",
+          customerType,
+          city: String(projectInfo.address || "").trim(),
+          status: "new",
+          source: "manual",
+          note: "Creata dal Garden Planner al salvataggio del progetto.",
+        },
+      });
+      if (!record?.id) throw new Error("scheda non creata");
+      pickSaveRequest(record);
+    } catch (error) {
+      setSaveDialog((prev) => (prev ? { ...prev, error: `Non riesco a creare la scheda: ${error.message}` } : prev));
+    }
+  };
+
+  const confirmSaveDialog = async () => {
+    const dialog = saveDialog;
+    if (!dialog?.request?.id || saveBusy) return;
+    const name = String(dialog.name || "").trim() || "Progetto Garden Planner";
+    setSaveBusy(true);
+    setSaveDialog((prev) => (prev ? { ...prev, error: "" } : prev));
+    // Disegno libero senza nome cliente: prende quello della scheda scelta
+    // (report, barra in alto e generatore lo mostrano).
+    const info = String(projectInfo.client || "").trim() ? projectInfo : { ...projectInfo, client: dialog.request.name || "" };
+    if (info !== projectInfo) setProjectInfo(info);
+    const keyAtSave = buildContentKey(info);
+    try {
+      const payload = await buildProjectPayload(info);
+      const result = await gardenApi("/api/garden-projects", {
+        method: "POST",
+        body: { ...payload, requestId: dialog.request.id, name },
+      });
+      afterProjectSaved(result.project, dialog.request, keyAtSave);
+      setSaveDialog(null);
+    } catch (error) {
+      setSaveDialog((prev) => (prev ? { ...prev, error: `Salvataggio non riuscito: ${error.message}` } : prev));
+    }
+    setSaveBusy(false);
+  };
+
+  const saveStatusText = saveNote?.tone === "error"
+    ? saveNote.text
+    : savedProject
+      ? `${dirty ? "Modifiche non salvate" : (saveNote?.text || `Salvato ${formatGardenSavedTime(savedProject.updatedAt)}`)} · ${savedProject.name}${savedProject.requestName ? ` · cartella di ${savedProject.requestName}` : ""}`
+      : (dirty ? "Disegno non ancora salvato" : "");
 
   const handlePrintReport = (variant = "technical") => {
     const reportNode = document.getElementById(variant === "client" ? "garden-planner-client-print-content" : "garden-planner-print-content");
@@ -4455,7 +4844,70 @@ function GardenPlanner() {
           onSetPreviewMode={setPreviewMode}
           onOpenGenerator={handleOpenQuoteGenerator}
           canOpenGenerator={area > 0}
+          canSave={canSaveProject}
+          savedProject={savedProject}
+          saveBusy={saveBusy}
+          saveStatus={saveStatusText}
+          saveTone={saveNote?.tone === "error" ? "error" : dirty ? "dirty" : savedProject ? "ok" : ""}
+          onSave={handleSaveProject}
+          onSaveAsNew={handleSaveProjectAsNew}
         />
+        {saveDialog && (
+          <div className="gp-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saveBusy) setSaveDialog(null); }}>
+            <div className="gp-modal" role="dialog" aria-modal="true" aria-labelledby="gp-save-title">
+              <h3 id="gp-save-title">{saveDialog.mode === "copy" ? "Salva come nuovo progetto" : "Salva nella cartella"}</h3>
+              <p className="gp-modal-hint">Il progetto finisce nella Cartella del cliente o rivenditore (Richieste → Cartella) e da lì si riapre modificabile.</p>
+              <label style={lbl} htmlFor="gp-save-name">Nome del progetto</label>
+              <input
+                id="gp-save-name"
+                className="gp-modal-input"
+                value={saveDialog.name}
+                maxLength={120}
+                onChange={(event) => { const value = event.target.value; setSaveDialog((prev) => (prev ? { ...prev, name: value } : prev)); }}
+              />
+              <label style={lbl}>Cliente o rivenditore</label>
+              {saveDialog.request && !saveDialog.searching ? (
+                <div className="gp-modal-request">
+                  <span>Cartella di <b>{saveDialog.request.name}</b>{saveDialog.request.city ? ` · ${saveDialog.request.city}` : ""}</span>
+                  <button type="button" onClick={() => setSaveDialog((prev) => (prev ? { ...prev, searching: true, query: "", results: [] } : prev))}>Cambia</button>
+                </div>
+              ) : (
+                <div className="gp-modal-search">
+                  <input
+                    className="gp-modal-input"
+                    placeholder="Cerca per nome, azienda o telefono…"
+                    value={saveDialog.query}
+                    autoFocus
+                    onChange={(event) => searchSaveRequests(event.target.value)}
+                  />
+                  <div className="gp-modal-results">
+                    {saveDialog.results.map((item) => (
+                      <button type="button" key={item.id} onClick={() => pickSaveRequest(item)}>
+                        <b>{gardenRequestDisplayName(item)}{item.customerType === "rivenditore" ? <em> Rivenditore</em> : null}</b>
+                        <span>{[item.city, item.phone].filter(Boolean).join(" · ")}</span>
+                      </button>
+                    ))}
+                    {String(saveDialog.query || "").trim().length >= 2 && !saveDialog.results.length ? <p>Nessuna scheda trovata.</p> : null}
+                  </div>
+                  <div className="gp-modal-new">
+                    <button type="button" onClick={() => createSaveRequest("")}>+ Nuova scheda cliente</button>
+                    <button type="button" onClick={() => createSaveRequest("rivenditore")}>+ Nuova scheda rivenditore</button>
+                  </div>
+                  {saveDialog.request ? (
+                    <button type="button" className="gp-modal-link" onClick={() => setSaveDialog((prev) => (prev ? { ...prev, searching: false } : prev))}>Torna a {saveDialog.request.name}</button>
+                  ) : null}
+                </div>
+              )}
+              {saveDialog.error ? <p className="gp-modal-error" role="alert">{saveDialog.error}</p> : null}
+              <div className="gp-modal-actions">
+                <button type="button" className="gp-modal-cancel" onClick={() => setSaveDialog(null)} disabled={saveBusy}>Annulla</button>
+                <button type="button" style={{ ...btnPrim, opacity: saveDialog.request && !saveDialog.searching && !saveBusy ? 1 : 0.55 }} onClick={confirmSaveDialog} disabled={!saveDialog.request || saveDialog.searching || saveBusy}>
+                  {saveBusy ? "Salvo…" : "Salva"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="gp-workspace-controls" aria-label="Spazio di lavoro">
           <button type="button" aria-pressed={focusWorkspace} onClick={() => {
@@ -4650,5 +5102,24 @@ function GardenPlanner() {
   );
 }
 
+// ?project=<id>: prima si legge il progetto salvato, poi si apre il planner
+// già con quel disegno (gli stati iniziali partono da lì).
+function GardenPlannerRoot() {
+  const projectId = readGardenProjectIdFromUrl();
+  const [loaded, setLoaded] = useState(() => (projectId ? { loading: true } : { loading: false }));
+  useEffect(() => {
+    if (!projectId) return undefined;
+    let active = true;
+    gardenApi(`/api/garden-projects/${encodeURIComponent(projectId)}`)
+      .then((payload) => { if (active) setLoaded({ loading: false, project: payload?.project || null, request: payload?.request || null }); })
+      .catch((error) => { if (active) setLoaded({ loading: false, error: error.message || "errore" }); });
+    return () => { active = false; };
+  }, [projectId]);
+  if (loaded.loading) {
+    return <div style={{ padding: 40, fontFamily: "'Manrope', 'Segoe UI', sans-serif", color: B.textMuted, fontSize: 14 }}>Apro il progetto salvato…</div>;
+  }
+  return <GardenPlanner initialProject={loaded.project || null} initialRequest={loaded.request || null} loadError={loaded.error || ""} />;
+}
+
 const root = ReactDOM.createRoot(document.getElementById("app"));
-root.render(<GardenPlanner />);
+root.render(<GardenPlannerRoot />);

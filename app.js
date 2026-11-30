@@ -1,15 +1,15 @@
-import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261130-rivenditori";
-import { translateItToEn } from "./lib/i18n-en.js?v=20261130-rivenditori";
-import { createDomTranslator } from "./lib/i18n-dom.js?v=20261130-rivenditori";
+import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261130-progetti-cartella-2";
+import { translateItToEn } from "./lib/i18n-en.js?v=20261130-progetti-cartella-2";
+import { createDomTranslator } from "./lib/i18n-dom.js?v=20261130-progetti-cartella-2";
 import {
   isOfflineCacheablePath, offlineCacheKey, newClientRef, outboxBackoffMs, classifyReplayError,
   outboxReadyItems, outboxSummary, kvGet, kvSet, kvClear, outboxAdd, outboxAll, outboxPut, outboxDelete,
-} from "./lib/offline-store.js?v=20261130-rivenditori";
-import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261130-rivenditori";
-import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261130-rivenditori";
-import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261130-rivenditori";
-import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261130-rivenditori";
-import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261130-rivenditori';
+} from "./lib/offline-store.js?v=20261130-progetti-cartella-2";
+import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261130-progetti-cartella-2";
+import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261130-progetti-cartella-2";
+import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261130-progetti-cartella-2";
+import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261130-progetti-cartella-2";
+import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261130-progetti-cartella-2';
 // Matematica denaro (residuo, pagamenti, totali) — unica copia in lib/order-money.js,
 // pura e testata (test/order-money.test.js). Vedi Fase 0 hardening.
 import {
@@ -24,9 +24,9 @@ import {
   getOrderNetSubtotal,
   getOpenBalance,
   getCollectedAmount,
-} from "./lib/order-money.js?v=20261130-rivenditori";
+} from "./lib/order-money.js?v=20261130-progetti-cartella-2";
 // Derivazione regione dalla città (i clienti lasciano solo la località).
-import { regionForCity } from "./lib/geo.js?v=20261130-rivenditori";
+import { regionForCity } from "./lib/geo.js?v=20261130-progetti-cartella-2";
 // "Questo ordine ha ancora bisogno di azione logistica?" — unica copia in
 // lib/shipping-eligibility.js, pura e testata (test/shipping-eligibility.test.js).
 // Estratta per evitare che badge e bacheca tornino a divergere (vedi commento
@@ -45,7 +45,7 @@ import {
   getShippingStageLane,
   orderNeedsShippingAction,
   ddtOrderHasNumber,
-} from "./lib/shipping-eligibility.js?v=20261130-rivenditori";
+} from "./lib/shipping-eligibility.js?v=20261130-progetti-cartella-2";
 // Matematica riparto utili pose — unica copia in lib/profit-split.js, pura e
 // testata (test/profit-split.test.js). Vedi nota in cima a quel file.
 import {
@@ -56,7 +56,7 @@ import {
   isProfitSplitExpenseLineBlank,
   addProfitSplitExpenseLine,
   computeProfitSplitScenario as computeProfitSplitScenarioPure,
-} from "./lib/profit-split.js?v=20261130-rivenditori";
+} from "./lib/profit-split.js?v=20261130-progetti-cartella-2";
 // Motore di prezzo del preventivo — unica copia PURA e testata in
 // lib/preventivo-pricing.js (test/preventivo-pricing.test.js). Fase 1 della
 // riscrittura nativa del generatore: primitiva IVA unica (applyIva) condivisa tra
@@ -71,14 +71,14 @@ import {
   ACCESSORIES as PREVENTIVO_ACCESSORIES,
   PRODUCTS as PREVENTIVO_PRODUCTS,
   IVA_RATE as PREVENTIVO_IVA_RATE,
-} from "./lib/preventivo-pricing.js?v=20261130-rivenditori";
-import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261130-rivenditori";
-import { inventoryStockValue } from "./lib/inventory-value.js?v=20261130-rivenditori";
-import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261130-rivenditori";
-import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261130-rivenditori";
-import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261130-rivenditori";
-import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261130-rivenditori";
-import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261130-rivenditori";
+} from "./lib/preventivo-pricing.js?v=20261130-progetti-cartella-2";
+import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261130-progetti-cartella-2";
+import { inventoryStockValue } from "./lib/inventory-value.js?v=20261130-progetti-cartella-2";
+import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261130-progetti-cartella-2";
+import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261130-progetti-cartella-2";
+import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261130-progetti-cartella-2";
+import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261130-progetti-cartella-2";
+import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261130-progetti-cartella-2";
 import {
   DEFAULT_SALES_ASSIGNMENTS,
   getSalesAssignmentOptionLabels,
@@ -86,13 +86,13 @@ import {
   normalizeSalesAssignmentFilterValue,
   normalizeSalesAssignmentKey,
   normalizeSalesAssignmentValue,
-} from "./lib/sales-assignment.js?v=20261130-rivenditori";
+} from "./lib/sales-assignment.js?v=20261130-progetti-cartella-2";
 import {
   canAdvanceSurveyStatus,
   describeSurveyForNotification,
   normalizeSurveyRecord,
   SURVEY_STATUS_RANK,
-} from "./lib/surveys.js?v=20261130-rivenditori";
+} from "./lib/surveys.js?v=20261130-progetti-cartella-2";
 
 // Prezzi/nome prato editabili + nuovi modelli da Impostazioni → Dati tecnici
 // prodotti: questa è la lista "effettiva" (default + override + modelli
@@ -106,7 +106,7 @@ function getEffectivePreventivoProducts() {
   return mergeCustomProductsPure(applyProductOverridesPure(PREVENTIVO_PRODUCTS, overrides), overrides);
 }
 
-const APP_SHELL_VERSION = "20261130-rivenditori";
+const APP_SHELL_VERSION = "20261130-progetti-cartella-2";
 const APP_SHELL_VERSION_STORAGE_KEY = "psi-shell-version";
 const RDF_PORTAL_URL = "https://rdf.spedisci.online/login";
 const crews = ["Alpha", "Beta", "Delta"];
@@ -2712,6 +2712,17 @@ async function enablePushNotificationsWithFeedback() {
 // generatore" chiede all'app di passare al generatore nella stessa finestra,
 // invece di aprirne una nuova (dall'app installata finiva nel browser) e
 // lasciando aperto il disegno nella sua vista.
+// Progetto salvato dal Garden Planner: la cartella di quel cliente si
+// ricarica (se è aperta) invece di mostrare la copia vecchia.
+window.addEventListener("message", (event) => {
+  if (event.origin !== window.location.origin) return;
+  if (event.data?.type !== "psi:garden-planner:project-saved") return;
+  const requestId = String(event.data.requestId || "").trim();
+  if (!requestId) return;
+  if (state.salesRequestFolders) delete state.salesRequestFolders[requestId];
+  if (state.selectedSalesRequestId === requestId) void loadSalesRequestFolder(requestId, { force: true });
+});
+
 window.addEventListener("message", (event) => {
   if (event.origin !== window.location.origin) return;
   if (event.data?.type !== "psi:garden-planner:open-generator") return;
@@ -6257,6 +6268,56 @@ function buildGardenPlannerRequestPrefill(item = {}) {
   };
 }
 
+// Stato del Garden Planner incorporato, esposto dal planner stesso
+// (window.__psiGardenPlanner: modifiche non salvate, progetto aperto).
+// null = nessun disegno aperto; undefined = planner che non lo dice.
+function getEmbeddedGardenPlannerState() {
+  const iframe = document.getElementById("garden-planner-iframe");
+  if (!iframe?.getAttribute("src")) return null;
+  try {
+    return iframe.contentWindow?.__psiGardenPlanner;
+  } catch {
+    return undefined;
+  }
+}
+
+function confirmReplaceGardenPlannerDrawing() {
+  const current = getEmbeddedGardenPlannerState();
+  if (current === null || (current && !current.dirty)) return true;
+  return window.confirm(state.lang === "it"
+    ? "Nel Garden Planner c'è un disegno con modifiche non salvate: aprendo questo andranno perse. Continuare?"
+    : "Garden Planner has a drawing with unsaved changes: opening this one will discard them. Continue?");
+}
+
+// Riapre nel Garden Planner un progetto salvato nella Cartella.
+function openGardenProjectInPlanner(projectId = "") {
+  if (!projectId) return false;
+  const request = getSelectedSalesRequest();
+  if (request) {
+    // Contatti per il generatore, se dal disegno si fa il preventivo.
+    try { window.localStorage.setItem(GARDEN_PLANNER_REQUEST_PREFILL_STORAGE_KEY, JSON.stringify(buildGardenPlannerRequestPrefill(request))); } catch {}
+  }
+  const targetUrl = new URL("./garden-planner.html", window.location.href);
+  targetUrl.searchParams.set("v", APP_SHELL_VERSION);
+  targetUrl.searchParams.set("shell", APP_SHELL_VERSION);
+  targetUrl.searchParams.set("project", projectId);
+  const iframe = document.getElementById("garden-planner-iframe");
+  if (iframe && getAllowedViewsForRole().includes("garden-planner")) {
+    // Già aperto: si torna al disegno così com'è, modifiche comprese.
+    if (getEmbeddedGardenPlannerState()?.projectId === projectId) {
+      setView("garden-planner");
+      return true;
+    }
+    if (!confirmReplaceGardenPlannerDrawing()) return false;
+    targetUrl.searchParams.set("run", String(Date.now()));
+    iframe.src = targetUrl.toString();
+    setView("garden-planner");
+    return true;
+  }
+  window.open(targetUrl.toString(), "_blank", "noopener,noreferrer");
+  return true;
+}
+
 function openSelectedSalesRequestInGardenPlanner() {
   const request = getSelectedSalesRequest();
   if (!request) {
@@ -6268,15 +6329,11 @@ function openSelectedSalesRequestInGardenPlanner() {
   } catch {}
   // Dentro l'app (vista "garden-planner"), non in una finestra nuova: dall'app
   // installata una finestra _blank si apriva nel browser, e da lì anche il
-  // generatore. Il planner non salva il disegno: se ce n'è già uno aperto, lo
-  // si dice prima di sostituirlo.
+  // generatore. Se il disegno aperto ha modifiche non salvate, lo si dice
+  // prima di sostituirlo.
   const iframe = document.getElementById("garden-planner-iframe");
   if (iframe && getAllowedViewsForRole().includes("garden-planner")) {
-    if (iframe.getAttribute("src") && !window.confirm(state.lang === "it"
-      ? "Il Garden Planner ha già un progetto aperto: verrà sostituito da uno nuovo per questa richiesta. Continuare?"
-      : "Garden Planner already has an open project: it will be replaced by a new one for this request. Continue?")) {
-      return false;
-    }
+    if (!confirmReplaceGardenPlannerDrawing()) return false;
     const embeddedUrl = new URL("./garden-planner.html", window.location.href);
     embeddedUrl.searchParams.set("v", APP_SHELL_VERSION);
     embeddedUrl.searchParams.set("shell", APP_SHELL_VERSION);
@@ -15745,6 +15802,24 @@ function getSalesRequestFolderEntry(requestId = "") {
   return (state.salesRequestFolders || {})[requestId] || null;
 }
 
+// Il contatore "N preventivi" della scheda Rivenditori segue la cartella
+// appena caricata (dopo un salvataggio o un'eliminazione), senza ricaricare
+// l'elenco: si conta per numero, come fa il server.
+function syncDealerQuoteCount(requestId = "", data = null) {
+  const items = state.crmServerPage?.items;
+  const item = Array.isArray(items) ? items.find((entry) => entry.id === requestId) : null;
+  if (!item || item.quoteCount == null || !Array.isArray(data?.quotes)) return;
+  const dates = data.quotes.flatMap((quote) => [quote, ...(Array.isArray(quote.previous) ? quote.previous : [])])
+    .map((quote) => quote.createdAt).filter(Boolean).sort();
+  const quoteCount = data.quotes.length;
+  const lastQuoteAt = dates.length ? dates[dates.length - 1] : null;
+  if (Number(item.quoteCount) === quoteCount && item.lastQuoteAt === lastQuoteAt) return;
+  item.quoteCount = quoteCount;
+  item.lastQuoteAt = lastQuoteAt;
+  const row = document.querySelector(`.crm-dealer-row[data-id="${CSS.escape(requestId)}"]`);
+  if (row) row.outerHTML = renderCrmDealerRow(item, { id: state.selectedSalesRequestId });
+}
+
 async function loadSalesRequestFolder(requestId = "", { force = false } = {}) {
   if (!requestId || !canUseQuoteFolder() || isSalesRequestsDbUnavailable()) return null;
   state.salesRequestFolders = state.salesRequestFolders || {};
@@ -15754,6 +15829,7 @@ async function loadSalesRequestFolder(requestId = "", { force = false } = {}) {
   try {
     const data = await apiFetch(`/api/sales/requests/${encodeURIComponent(requestId)}/folder`);
     state.salesRequestFolders[requestId] = { data, loadedAt: Date.now(), loading: false, error: "" };
+    syncDealerQuoteCount(requestId, data);
   } catch (error) {
     state.salesRequestFolders[requestId] = { data: entry?.data || null, loadedAt: Date.now(), loading: false, error: error?.message || "errore" };
   }
@@ -15831,6 +15907,7 @@ function renderFolderQuote(quote = {}, canSeeAll = false) {
         ${Object.keys(QUOTE_STATUS_LABELS).map((key) => `<option value="${key}" ${key === quote.status ? "selected" : ""}>${escapeHtml(quoteStatusLabel(key))}</option>`).join("")}
       </select>` : ""}
       ${quote.mine ? `<button type="button" class="ghost-button small-button ${quote.shared ? "" : "is-primary"}" data-action="quote-share" data-id="${escapeAttr(quote.id)}" data-shared="${quote.shared ? "false" : "true"}">${quote.shared ? (it ? "Rendi privato" : "Make private") : (it ? "Condividi con l'ufficio" : "Share with the office")}</button>` : ""}
+      ${canEdit ? `<button type="button" class="ghost-button small-button srq-danger" data-action="quote-delete" data-scope="all" data-id="${escapeAttr(quote.id)}">${it ? "Elimina" : "Delete"}</button>` : ""}
     </div>
     ${previous.length ? `<details class="srq-quote-previous">
       <summary>${it ? (previous.length === 1 ? "Versione precedente" : `${previous.length} versioni precedenti`) : (previous.length === 1 ? "Previous version" : `${previous.length} previous versions`)}</summary>
@@ -15838,8 +15915,41 @@ function renderFolderQuote(quote = {}, canSeeAll = false) {
         <span>${escapeHtml(quoteNumberLabel(older))} · ${folderDateLabel(older.createdAt)}${older.summary ? ` · ${escapeHtml(older.summary)}` : ""}</span>
         <strong>${older.total ? escapeHtml(formatCurrency(older.total)) : "—"}</strong>
         ${older.hasPdf ? `<a class="ghost-button small-button" href="/api/quotes/${encodeURIComponent(older.id)}/pdf" target="_blank" rel="noopener">PDF</a>` : ""}
+        ${canEdit ? `<button type="button" class="ghost-button small-button srq-danger" data-action="quote-delete" data-scope="revision" data-id="${escapeAttr(older.id)}" aria-label="${it ? "Elimina" : "Delete"} ${escapeAttr(quoteNumberLabel(older))}">${it ? "Elimina" : "Delete"}</button>` : ""}
       </div>`).join("")}
+      ${canEdit ? `<div class="srq-quote-older is-current-delete">
+        <button type="button" class="ghost-button small-button srq-danger" data-action="quote-delete" data-scope="revision" data-id="${escapeAttr(quote.id)}">${it
+          ? `Elimina solo la rev.${quote.revision} (resta ${previous[0].revision > 1 ? `la rev.${previous[0].revision}` : "la prima versione"})`
+          : `Delete only rev.${quote.revision} (${previous[0].revision > 1 ? `rev.${previous[0].revision}` : "the first version"} stays)`}</button>
+      </div>` : ""}
     </details>` : ""}
+  </article>`;
+}
+
+function renderFolderGardenProject(project = {}) {
+  const it = state.lang === "it";
+  const summary = project.summary || {};
+  const number = (value) => Number(value || 0).toLocaleString(it ? "it-IT" : "en-GB", { maximumFractionDigits: 1 });
+  const facts = [
+    summary.turfM2 > 0 ? `${number(summary.turfM2)} m² ${it ? "prato" : "turf"}` : "",
+    summary.pavingM2 > 0 ? `${number(summary.pavingM2)} m² ${it ? "pavimentazione" : "paving"}` : "",
+    summary.borderM > 0 ? `${number(summary.borderM)} m ${it ? "bordura" : "edging"}` : "",
+  ].filter(Boolean);
+  const updatedBy = project.updatedByName || project.authorName || "—";
+  const preview = project.hasPreview
+    ? `<img src="/api/garden-projects/${encodeURIComponent(project.id)}/preview?v=${encodeURIComponent(String(project.updatedAt || ""))}" alt="" loading="lazy">`
+    : `<span aria-hidden="true">GP</span>`;
+  return `<article class="srq-garden-project">
+    <button type="button" class="srq-garden-thumb" data-action="folder-open-garden" data-id="${escapeAttr(project.id)}" aria-label="${it ? "Apri" : "Open"} ${escapeAttr(project.name)}">${preview}</button>
+    <div class="srq-garden-copy">
+      <strong>${escapeHtml(project.name || (it ? "Progetto Garden Planner" : "Garden Planner project"))}</strong>
+      <small>${facts.length ? escapeHtml(facts.join(" · ")) : (it ? "Disegno senza aree chiuse" : "Drawing without closed areas")}</small>
+      <small>${it ? "aggiornato il" : "updated on"} ${folderDateLabel(project.updatedAt)} ${it ? "da" : "by"} ${escapeHtml(updatedBy)}</small>
+    </div>
+    <div class="srq-garden-actions">
+      <button type="button" class="ghost-button small-button" data-action="folder-open-garden" data-id="${escapeAttr(project.id)}">${it ? "Apri nel Garden Planner" : "Open in Garden Planner"}</button>
+      <button type="button" class="ghost-button small-button srq-danger" data-action="folder-delete-garden" data-id="${escapeAttr(project.id)}" aria-label="${it ? "Elimina" : "Delete"} ${escapeAttr(project.name)}">${it ? "Elimina" : "Delete"}</button>
+    </div>
   </article>`;
 }
 
@@ -15856,7 +15966,8 @@ function renderSalesRequestFolderUi(requestId = state.selectedSalesRequestId) {
   const quotes = Array.isArray(data?.quotes) ? data.quotes : [];
   const documents = Array.isArray(data?.documents) ? data.documents : [];
   const surveys = Array.isArray(data?.surveys) ? data.surveys : [];
-  const count = quotes.length + documents.length + surveys.length + (data?.order ? 1 : 0);
+  const projects = Array.isArray(data?.projects) ? data.projects : [];
+  const count = quotes.length + projects.length + documents.length + surveys.length + (data?.order ? 1 : 0);
   if (countBadge) {
     countBadge.hidden = !count;
     countBadge.textContent = String(count);
@@ -15897,6 +16008,12 @@ function renderSalesRequestFolderUi(requestId = state.selectedSalesRequestId) {
         <button type="button" class="ghost-button small-button" data-action="folder-new-quote">${it ? "+ Nuovo preventivo" : "+ New quote"}</button></header>
       ${quotes.length ? quotes.map((quote) => renderFolderQuote(quote, Boolean(data.canSeeAll))).join("")
         : `<p class="srq-folder-empty">${it ? "Nessun preventivo salvato. Quelli fatti dal generatore con \"Salva PDF\" arrivano qui." : "No saved quotes yet. Quotes saved from the generator with \"Save PDF\" appear here."}</p>`}
+    </section>
+    <section class="srq-folder-sec">
+      <header><h4>${it ? "Progetti Garden Planner" : "Garden Planner projects"}</h4>
+        <button type="button" class="ghost-button small-button" data-action="folder-new-garden">${it ? "+ Nuovo progetto" : "+ New project"}</button></header>
+      ${projects.length ? projects.map((project) => renderFolderGardenProject(project)).join("")
+        : `<p class="srq-folder-empty">${it ? "Nessun progetto salvato. Nel Garden Planner usa «Salva nella cartella»." : "No saved projects. In Garden Planner use “Save to folder”."}</p>`}
     </section>
     <section class="srq-folder-sec">
       <header><h4>${it ? "Sopralluoghi" : "Site surveys"}</h4>
@@ -16018,6 +16135,48 @@ async function handleSalesRequestFolderAction(button) {
       showToast(error.message, "error");
     }
     await loadSalesRequestFolder(requestId, { force: true });
+    return;
+  }
+  if (action === "folder-new-garden") {
+    openSelectedSalesRequestInGardenPlanner();
+    return;
+  }
+  if (action === "folder-open-garden") {
+    openGardenProjectInPlanner(id);
+    return;
+  }
+  if (action === "folder-delete-garden") {
+    const project = (state.salesRequestFolders?.[requestId]?.data?.projects || []).find((item) => item.id === id);
+    const name = project?.name || (it ? "progetto" : "project");
+    if (!confirm(it ? `Eliminare il progetto «${name}» dalla cartella?\n\nNon si può annullare.` : `Delete the project “${name}” from the folder?\n\nThis cannot be undone.`)) return;
+    button.disabled = true;
+    try {
+      await apiFetch(`/api/garden-projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+      showToast(it ? `Progetto «${name}» eliminato` : `Project “${name}” deleted`, "success");
+    } catch (error) {
+      showToast(error.message, "error");
+      button.disabled = false;
+    }
+    await loadSalesRequestFolder(requestId, { force: true });
+    return;
+  }
+  if (action === "quote-delete") {
+    const quotes = state.salesRequestFolders?.[requestId]?.data?.quotes || [];
+    const group = quotes.find((quote) => quote.id === id || (quote.previous || []).some((older) => older.id === id));
+    if (!group) return;
+    button.disabled = true;
+    const deleted = await deleteSavedQuote({
+      id,
+      scope: button.dataset.scope === "revision" ? "revision" : "all",
+      quote: group.id === id ? group : group.previous.find((older) => older.id === id),
+      versions: 1 + (group.previous || []).length,
+    });
+    if (!deleted) {
+      button.disabled = false;
+      return;
+    }
+    const data = await loadSalesRequestFolder(requestId, { force: true });
+    refreshQuoteEditingAfterDelete(group.number, data?.quotes || []);
     return;
   }
   if (action === "folder-delete-document") {
@@ -16462,6 +16621,53 @@ async function reopenSavedQuote(quoteId = "", { duplicate = false } = {}) {
     : (it ? `Stai modificando ${quoteNumberLabel(quote)}: al salvataggio diventa rev.${quote.revision + 1}.` : `Editing ${quoteNumberLabel(quote)}: it becomes rev.${quote.revision + 1} when saved.`), "info", 4500);
 }
 
+// Preventivo errato: chiede conferma (con avviso se già inviato o accettato)
+// e lo elimina. scope "all" = il numero con tutte le versioni, "revision" =
+// solo quella versione. versions = quante versioni ha il numero, se si sa.
+async function deleteSavedQuote({ id = "", scope = "all", quote = {}, versions = 0 } = {}) {
+  const it = state.lang === "it";
+  if (!id) return false;
+  const label = quoteNumberLabel(quote);
+  const question = scope === "revision"
+    ? (it ? `Eliminare solo la ${label}?` : `Delete only ${label}?`)
+    : versions > 1
+      ? (it ? `Eliminare il preventivo ${quote.number} con tutte le sue ${versions} versioni?` : `Delete quote ${quote.number} with all its ${versions} versions?`)
+      : Number(quote.revision) > 1 && !versions
+        ? (it ? `Eliminare il preventivo ${quote.number} con tutte le sue versioni?` : `Delete quote ${quote.number} with all its versions?`)
+        : (it ? `Eliminare il preventivo ${label}?` : `Delete quote ${label}?`);
+  const warnings = [];
+  if (quote.status === "accepted") {
+    warnings.push(it ? "È segnato come accettato: sparisce anche dai conti della pagina Analisi." : "It is marked as accepted: it also disappears from the Analysis page.");
+  } else if (quote.sentChannel === "whatsapp-link") {
+    warnings.push(it ? "È già stato inviato al cliente con un link: il link smetterà di funzionare." : "It was already sent to the customer as a link: the link will stop working.");
+  } else if (quote.sentAt || quote.status === "sent") {
+    warnings.push(it ? "È già stato inviato al cliente: a lui resta la copia ricevuta, qui sparisce." : "It was already sent to the customer: they keep their copy, here it disappears.");
+  }
+  warnings.push(it ? "Non si può annullare: anche il PDF viene cancellato." : "This cannot be undone: the PDF is deleted too.");
+  if (!confirm(`${question}\n\n${warnings.join("\n")}`)) return false;
+  try {
+    await apiFetch(`/api/quotes/${encodeURIComponent(id)}${scope === "revision" ? "?scope=revision" : ""}`, { method: "DELETE" });
+  } catch (error) {
+    showToast(error.message, "error");
+    return false;
+  }
+  showToast(scope === "revision"
+    ? (it ? `${label} eliminata` : `${label} deleted`)
+    : (it ? `Preventivo ${quote.number} eliminato` : `Quote ${quote.number} deleted`), "success");
+  return true;
+}
+
+// Se il generatore stava modificando il preventivo appena eliminato, si
+// riaggancia all'ultima versione rimasta (o a nessuna): la prossima
+// revisione e il numero stampato sul PDF tornano giusti.
+function refreshQuoteEditingAfterDelete(number = "", quotes = []) {
+  const editing = state.quoteEditing;
+  if (!editing || editing.number !== number) return;
+  const group = quotes.find((quote) => quote.number === number && quote.visible);
+  state.quoteEditing = group ? { quoteId: group.id, number, revision: group.revision, requestId: group.requestId } : null;
+  renderQuoteEditBanner();
+}
+
 function renderQuoteEditBanner() {
   const banner = document.getElementById("sales-generator-quote-edit");
   if (!banner) return;
@@ -16857,6 +17063,7 @@ async function renderSavedQuotesDialog() {
   let quotes = Array.isArray(result?.quotes) ? result.quotes : [];
   if (filter === "private") quotes = quotes.filter((quote) => !quote.shared);
   if (filter === "shared") quotes = quotes.filter((quote) => quote.shared);
+  state.savedQuotesList = quotes;
   body.innerHTML = quotes.length ? `<div class="srq-quote-table">${quotes.map((quote) => `
     <div class="srq-quote-line">
       <span class="srq-ql-number"><strong>${escapeHtml(quoteNumberLabel(quote))}</strong><small>${folderDateLabel(quote.createdAt)}${filter === "office" ? ` · ${escapeHtml(quote.authorName)}` : ""}</small></span>
@@ -16866,6 +17073,7 @@ async function renderSavedQuotesDialog() {
       <span class="srq-ql-actions">
         ${quote.hasPdf ? `<a class="ghost-button small-button" href="/api/quotes/${encodeURIComponent(quote.id)}/pdf" target="_blank" rel="noopener">PDF</a>` : ""}
         <button type="button" class="ghost-button small-button" data-action="quote-list-open-folder" data-id="${escapeAttr(quote.requestId)}">${it ? "Apri cartella" : "Open folder"}</button>
+        ${quote.mine || canSeeAll ? `<button type="button" class="ghost-button small-button srq-danger" data-action="quote-list-delete" data-id="${escapeAttr(quote.id)}" aria-label="${it ? "Elimina" : "Delete"} ${escapeAttr(quote.number)}">${it ? "Elimina" : "Delete"}</button>` : ""}
       </span>
     </div>`).join("")}</div>`
     : `<p class="srq-folder-empty">${it ? "Nessun preventivo salvato con questo filtro." : "No saved quotes with this filter."}</p>`;
@@ -16884,6 +17092,21 @@ function handleSavedQuotesDialogClick(event) {
     dialog?.close();
     openSalesRequestFolder(button.dataset.id || "");
   }
+  if (button.dataset.action === "quote-list-delete") void deleteQuoteFromSavedList(button);
+}
+
+async function deleteQuoteFromSavedList(button) {
+  const quote = (state.savedQuotesList || []).find((item) => item.id === button.dataset.id);
+  if (!quote) return;
+  button.disabled = true;
+  if (!await deleteSavedQuote({ id: quote.id, scope: "all", quote })) {
+    button.disabled = false;
+    return;
+  }
+  refreshQuoteEditingAfterDelete(quote.number, []);
+  if (state.salesRequestFolders) delete state.salesRequestFolders[quote.requestId];
+  if (state.selectedSalesRequestId === quote.requestId) void loadSalesRequestFolder(quote.requestId, { force: true });
+  await renderSavedQuotesDialog();
 }
 
 function renderSalesGeneratorPlannerMaterials(reference) {
