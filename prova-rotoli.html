@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Pagina di prova «Rotoli con QR» (dic 2026): dati FINTI, server in lib/prova-rotoli-qr.js. -->
-<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Rotoli con QR · prova</title><style>:root{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}#prova-blocked{position:fixed;inset:0;background:rgba(246,245,241,.97);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;font:16px/1.45 -apple-system,system-ui,sans-serif;color:#1d1d1b}#prova-blocked .card{background:#fff;border:1px solid #e3e1da;border-radius:14px;padding:22px 20px;max-width:380px}#prova-blocked h2{margin:0 0 8px;font-size:20px}#prova-blocked .go{display:inline-block;margin-top:4px;padding:10px 16px;border-radius:10px;background:#1f5132;color:#fff;text-decoration:none;font-weight:600}#prova-blocked .small{font-size:13px;color:#6b6a65}</style><script>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Rotoli con QR · prova</title><style>:root{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}#prova-blocked{position:fixed;inset:0;background:rgba(246,245,241,.97);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;font:16px/1.45 -apple-system,system-ui,sans-serif;color:#1d1d1b}#prova-blocked .card{background:#fff;border:1px solid #e3e1da;border-radius:14px;padding:22px 20px;max-width:380px}#prova-blocked h2{margin:0 0 8px;font-size:20px}#prova-blocked .go{display:inline-block;margin-top:4px;padding:10px 16px;border-radius:10px;background:#1f5132;color:#fff;text-decoration:none;font-weight:600}#prova-blocked .small{font-size:13px;color:#6b6a65}#prova-blocked label{display:block;font-size:14px;color:#6b6a65;margin:12px 0 0}#prova-blocked input{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:#1d1d1b;background:#fff;padding:10px 12px;margin-top:4px;border:1px solid #d6d3ca;border-radius:10px}#prova-blocked .err{color:#a1302a;font-size:14px;min-height:1.2em;margin:10px 0 6px}#prova-blocked button.go{border:0;font:inherit;font-weight:600;cursor:pointer;width:100%;padding:12px}#prova-blocked button.go[disabled]{opacity:.6}</style><script>
 (function(){
   var API = "/api/prova-rotoli";
   var store = {}, version = -1, me = null, subs = new Set(), pulling = null, blocked = false;
@@ -8,16 +8,46 @@
   var snapDoc = function(path){ var d = store[path]; return { id: path.split("/").pop(), exists: !!d, data: function(){ return d ? clone(d) : undefined; }, metadata: { fromCache: false, hasPendingWrites: false } }; };
   var snapCol = function(path){ var n = path.split("/").length + 1; var docs = Object.keys(store).filter(function(k){ return k.indexOf(path + "/") === 0 && k.split("/").length === n; }).sort().map(snapDoc); return { docs: docs, size: docs.length, empty: !docs.length, metadata: { fromCache: false, hasPendingWrites: false }, docChanges: function(){ return []; } }; };
   var apply = function(j){ if (j.me) me = j.me; if (j.version !== version) { version = j.version; store = j.docs; subs.forEach(function(fn){ fn(); }); } };
+  var blockedStatus = 0;
+  // Senza accesso: modulo di accesso qui dentro (stesso /api/login del portale), così
+  // dopo l'accesso la prova si apre subito, senza passare dalla dashboard.
   function showBlocked(status){
-    if (blocked) return; blocked = true;
-    var msg = status === 401
-      ? "<h2>Accedi al portale</h2><p>La prova dei rotoli con QR si apre solo dopo l'accesso al portale, come il resto del gestionale.</p><p><a class='go' href='/'>Vai all'accesso</a></p><p class='small'>Dopo l'accesso torna qui (o inquadra di nuovo il QR).</p>"
-      : "<h2>Prova riservata</h2><p>Questa prova è aperta a ufficio e magazzino.</p><p><a class='go' href='/'>Torna al portale</a></p>";
-    var box = document.createElement("div"); box.id = "prova-blocked"; box.innerHTML = "<div class='card'>" + msg + "</div>";
-    document.body.appendChild(box);
+    if (blocked && blockedStatus === status) return;
+    blocked = true; blockedStatus = status;
+    var box = document.getElementById("prova-blocked");
+    if (!box) { box = document.createElement("div"); box.id = "prova-blocked"; document.body.appendChild(box); }
+    box.innerHTML = status === 401
+      ? "<div class='card'><h2>Accedi al portale</h2><p>La prova si apre con lo stesso accesso del gestionale.</p>"
+        + "<form id='prova-login' novalidate><label>Email<input name='email' type='email' autocomplete='username' autocapitalize='none' spellcheck='false' required></label>"
+        + "<label>Password<input name='password' type='password' autocomplete='current-password' required></label>"
+        + "<p class='err' id='prova-login-err' role='alert'></p><button class='go' type='submit'>Entra</button></form>"
+        + "<p class='small'>Dopo l'accesso la prova si apre qui.</p></div>"
+      : "<div class='card'><h2>Prova riservata</h2><p>Questa prova è aperta a ufficio e magazzino.</p><p><a class='go' href='/'>Torna al portale</a></p></div>";
+    var form = document.getElementById("prova-login");
+    if (form) form.addEventListener("submit", function(ev){
+      ev.preventDefault();
+      var err = document.getElementById("prova-login-err"), btn = form.querySelector("button");
+      var email = String(form.elements.email.value || "").trim(), password = String(form.elements.password.value || "");
+      if (!email || !password) { err.textContent = "Scrivi email e password."; return; }
+      btn.disabled = true; btn.textContent = "Accesso…"; err.textContent = "";
+      fetch("/api/login", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: email, password: password }) })
+        .then(function(r){ if (r.ok) return null; return r.json().catch(function(){ return {}; }).then(function(j){ throw (j && j.error) || "errore"; }); })
+        .then(function(){ return Promise.resolve(pulling).then(function(){ return pull(); }); })
+        .then(function(){ if (blocked) { err.textContent = "Accesso fatto, ma la prova non risponde: ricarica la pagina."; btn.disabled = false; btn.textContent = "Entra"; } })
+        .catch(function(code){
+          err.textContent = code === "invalid_credentials" ? "Email o password non corretti."
+            : code === "too_many_attempts" ? "Troppi tentativi: riprova tra qualche minuto."
+            : code === "account_suspended" ? "Questo account è sospeso."
+            : "Accesso non riuscito. Controlla la connessione e riprova.";
+          btn.disabled = false; btn.textContent = "Entra";
+        });
+    });
+    var first = box.querySelector("input"); if (first) setTimeout(function(){ try { first.focus(); } catch(e){} }, 50);
   }
+  function unblock(){ blocked = false; blockedStatus = 0; var box = document.getElementById("prova-blocked"); if (box) box.remove(); }
   function check(r){ if (r.status === 401 || r.status === 403) { showBlocked(r.status); throw { code: "permission_denied", message: "accesso" }; } return r; }
-  function pull(){ if (pulling || blocked) return pulling || Promise.resolve(); pulling = fetch(API + "/store?since=" + version, { cache: "no-store", credentials: "same-origin" }).then(check).then(function(r){ return r.status === 204 ? null : r.json(); }).then(function(j){ if (j) apply(j); }).catch(function(){}).finally(function(){ pulling = null; }); return pulling; }
+  // Continua a riprovare anche quando serve l'accesso: se entri da un'altra scheda la prova si apre da sola.
+  function pull(){ if (pulling) return pulling; pulling = fetch(API + "/store?since=" + version, { cache: "no-store", credentials: "same-origin" }).then(function(r){ if (r.status === 401 || r.status === 403) { showBlocked(r.status); return null; } if (blocked && r.ok) unblock(); return r.status === 204 || !r.ok ? null : r.json(); }).then(function(j){ if (j) apply(j); }).catch(function(){}).finally(function(){ pulling = null; }); return pulling; }
   function op(body){ return fetch(API + "/op", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(check).then(function(r){ return r.json().then(function(j){ if (!r.ok) throw { code: j.code || "unavailable", message: j.error || "errore" }; apply(j); }); }); }
   setInterval(function(){ if (!document.hidden) pull(); }, 2500);
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) pull(); });

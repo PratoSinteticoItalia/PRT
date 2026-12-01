@@ -22697,7 +22697,7 @@ const provaRotoliApi = createProvaRotoliApi({
     if (hit && Date.now() - hit.at < 30_000) return hit.user;
     const { user } = await getSessionContextFromUsers(req, await readProvaRotoliUsers());
     const slim = user ? { id: String(user.id), name: String(user.name || user.email || ""), role: String(user.role || "") } : null;
-    provaRotoliUserCache.set(sessionId, { user: slim, at: Date.now() });
+    if (slim) provaRotoliUserCache.set(sessionId, { user: slim, at: Date.now() }); // mai ricordare un «non entrato»
     if (provaRotoliUserCache.size > 300) provaRotoliUserCache.delete(provaRotoliUserCache.keys().next().value);
     return slim;
   },
