@@ -11,19 +11,20 @@ import {
 test("i dati di partenza sono una copia nuova ogni volta", () => {
   const a = freshProvaRotoliState();
   const b = freshProvaRotoliState();
-  a.docs["pieces/R0101"].loc = "altrove";
-  assert.notEqual(b.docs["pieces/R0101"].loc, "altrove");
+  a.docs["pieces/R0103"].loc = "altrove";
+  assert.notEqual(b.docs["pieces/R0103"].loc, "altrove");
+  assert.ok(Object.keys(a.docs).some((key) => key.startsWith("stock/")));
   assert.ok(Object.keys(a.docs).some((key) => key.startsWith("orders/")));
 });
 
 test("update unisce gli oggetti e sostituisce le liste", () => {
   const state = freshProvaRotoliState();
   const before = state.version;
-  assert.equal(applyProvaRotoliOp(state, { op: "update", path: "meta/count", data: { open: true, seen: { R0101: 1 } } }), null);
-  assert.equal(applyProvaRotoliOp(state, { op: "update", path: "meta/count", data: { seen: { R0102: 2 } } }), null);
-  assert.deepEqual(state.docs["meta/count"].seen, { R0101: 1, R0102: 2 });
-  assert.equal(applyProvaRotoliOp(state, { op: "update", path: "pieces/R0101", data: { history: [] } }), null);
-  assert.deepEqual(state.docs["pieces/R0101"].history, []);
+  assert.equal(applyProvaRotoliOp(state, { op: "update", path: "meta/count", data: { open: true, seen: { R0103: 1 } } }), null);
+  assert.equal(applyProvaRotoliOp(state, { op: "update", path: "meta/count", data: { seen: { R0104: 2 } } }), null);
+  assert.deepEqual(state.docs["meta/count"].seen, { R0103: 1, R0104: 2 });
+  assert.equal(applyProvaRotoliOp(state, { op: "update", path: "pieces/R0103", data: { history: [] } }), null);
+  assert.deepEqual(state.docs["pieces/R0103"].history, []);
   assert.equal(state.version, before + 3);
 });
 
@@ -34,7 +35,7 @@ test("percorsi e operazioni non validi vengono rifiutati senza cambiare versione
   assert.equal(applyProvaRotoliOp(state, { op: "set", path: "pieces/../x", data: {} }), "invalid_path");
   assert.equal(applyProvaRotoliOp(state, { op: "update", path: "pieces/R9999", data: { loc: "A1-1" } }), "not_found");
   assert.equal(applyProvaRotoliOp(state, { op: "set", path: "pieces/R0200", data: [] }), "invalid_argument");
-  assert.equal(applyProvaRotoliOp(state, { op: "drop", path: "pieces/R0101" }), "invalid_op");
+  assert.equal(applyProvaRotoliOp(state, { op: "drop", path: "pieces/R0103" }), "invalid_op");
   assert.equal(applyProvaRotoliOp(state, { op: "set", path: "pieces/R0200", data: { note: "x".repeat(60_000) } }), "doc_too_large");
   assert.equal(state.version, before);
 });
@@ -42,7 +43,17 @@ test("percorsi e operazioni non validi vengono rifiutati senza cambiare versione
 test("stato salvato rovinato → si riparte dai dati di partenza", () => {
   assert.equal(normalizeProvaRotoliState(null).version, 1);
   assert.equal(normalizeProvaRotoliState({ version: "x", docs: {} }).version, 1);
-  assert.equal(normalizeProvaRotoliState({ version: 7, docs: { "meta/seq": { next: 1 } } }).version, 7);
+  const kept = normalizeProvaRotoliState({ version: 7, schema: freshProvaRotoliState().schema, docs: { "meta/seq": { next: 1 } } });
+  assert.equal(kept.version, 7);
+  assert.deepEqual(kept.docs, { "meta/seq": { next: 1 } });
+});
+
+test("stato col formato vecchio → dati nuovi con versione più alta", () => {
+  const old = normalizeProvaRotoliState({ version: 40, docs: { "pieces/R0101": { kind: "intero" } } });
+  assert.equal(old.version, 41);
+  assert.equal(old.docs["pieces/R0101"], undefined);
+  assert.ok(old.docs["stock/tasso40mm-200x2500-A1-1"]);
+  assert.ok(old.docs["pending/Pdemo1"]);
 });
 
 test("solo ufficio e magazzino possono usare la prova", () => {
@@ -92,9 +103,9 @@ test("API: scrittura, lettura con versione e reset solo per ufficio", async () =
   assert.equal(read.body.me.id, "u1");
 
   const write = fakeRes();
-  await api({ method: "POST", body: { op: "update", path: "pieces/R0101", data: { loc: "B2-2" } } }, write, new URL("http://x/api/prova-rotoli/op"));
+  await api({ method: "POST", body: { op: "update", path: "pieces/R0103", data: { loc: "B2-2" } } }, write, new URL("http://x/api/prova-rotoli/op"));
   assert.equal(write.status, 200);
-  assert.equal(saved().docs["pieces/R0101"].loc, "B2-2");
+  assert.equal(saved().docs["pieces/R0103"].loc, "B2-2");
 
   const same = fakeRes();
   await api({ method: "GET" }, same, new URL(`http://x/api/prova-rotoli/store?since=${write.body.version}`));
@@ -107,7 +118,7 @@ test("API: scrittura, lettura con versione e reset solo per ufficio", async () =
   const reset = fakeRes();
   await api({ method: "POST" }, reset, new URL("http://x/api/prova-rotoli/reset"));
   assert.equal(reset.status, 200);
-  assert.notEqual(saved().docs["pieces/R0101"].loc, "B2-2");
+  assert.notEqual(saved().docs["pieces/R0103"].loc, "B2-2");
   assert.ok(reset.body.version > write.body.version);
 
   const warehouse = makeApi({ id: "u2", name: "Magazzino", role: "warehouse" });

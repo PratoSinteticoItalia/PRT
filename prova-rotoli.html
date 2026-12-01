@@ -148,6 +148,31 @@ button[disabled]{opacity:.55;cursor:default}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:min(92vw,520px);z-index:20}
 .toast a{color:inherit}
 .empty-state{padding:28px 16px;text-align:center;color:var(--muted)}
+a.cand{text-decoration:none;color:inherit}
+a.cand:hover{background:var(--soft)}
+.ph{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ph h2{margin:0 0 10px}
+a.btn{display:inline-block;text-decoration:none;font-weight:500;font-size:14px;color:var(--accent);border:1px solid var(--line);border-radius:8px;padding:7px 12px;background:var(--panel)}
+a.btn:hover{background:var(--soft)}
+.chip.qty{font-variant-numeric:tabular-nums;font-weight:600;font-size:13px;background:var(--accent-soft);color:var(--accent)}
+.tight{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.tight input{width:72px}
+.bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:14px}
+.bay{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:inherit;background:var(--panel)}
+.bay:hover{background:var(--soft)}
+.bay.done{border-color:var(--ok)}
+.steps{margin:0 0 12px;padding-left:20px}
+.steps li{margin:4px 0}
+.loadrow{display:grid;grid-template-columns:minmax(0,1.7fr) 64px 64px 72px minmax(0,1fr) 38px;gap:8px;align-items:end;padding:8px 0;border-top:1px solid var(--line)}
+.loadrow button.x{padding:8px 0;font-size:16px;line-height:1}
+@media (max-width:760px){
+  .loadrow{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .loadrow .c-prod{grid-column:1 / -1}
+  .loadrow .c-loc{grid-column:1 / 3}
+  .cand.cnt{grid-template-columns:minmax(0,1fr)}
+  .cand.cnt .tight{justify-content:flex-start}
+  .actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
 @media (prefers-reduced-motion:no-preference){.toast{transition:opacity .2s}}
 </style>
 
@@ -156,18 +181,24 @@ button[disabled]{opacity:.55;cursor:default}
     <div class="brand">Rotoli con QR <span class="chip">Prova · dati finti</span></div>
     <nav class="nav" id="nav">
       <a href="#inventario" data-r="inventario">Inventario</a>
+      <a href="#carico" data-r="carico">Carico</a>
       <a href="#spedizioni" data-r="spedizioni">Spedizioni</a>
       <a href="#conta" data-r="conta">Conta</a>
       <a href="#etichette" data-r="etichette">Etichette</a>
     </nav>
   </header>
-  <main id="app"><div class="panel empty-state">Carico i rotoli di prova…</div></main>
+  <main id="app"><div class="panel empty-state">Carico i dati di prova…</div></main>
 </div>
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha512-ZDSPMa/JM1D+7kdg2x3BsruQ6T/JpJo3jWDWkCZsP+5yVyp1KfESqLI+7RqB5k24F7p2cV7i2YHh/890y6P6Sw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
+/* Modello della prova (1 dic 2026):
+   - bobine intere = stock/<chiave>: quante per campata, SENZA etichetta (carico container per numero);
+   - residui = pieces/<codice>: hanno un'etichetta pre-stampata, attaccata al primo taglio;
+   - residui da etichettare = pending/<id>: appena tagliati, aspettano che qualcuno inquadri un'etichetta nuova;
+   - conta: campata per campata, «Giusto» o numero vero per le intere, scansione solo per i residui. */
 const BASE = window.__BASE__ || (location.origin + "/prova-rotoli");
 const POS = [
   ["A1-1","Scaffale A","campata 1 · livello 1"],["A1-2","Scaffale A","campata 1 · livello 2"],["A1-3","Scaffale A","campata 1 · livello 3"],
@@ -177,29 +208,53 @@ const POS = [
   ["B2-1","Scaffale B","campata 2 · livello 1"],["B2-2","Scaffale B","campata 2 · livello 2"],
   ["terra","A terra","vicino al portone"],["sped","Zona spedizioni","merce pronta a partire"]
 ].map(([id,a,b])=>({id,a,b}));
+const SHELF = POS.filter(x=>x.id!=="sped");
 const posLabel = id => { const p = POS.find(x=>x.id===id); return p ? (/^[AB]\d/.test(id) ? id : p.a) : (id||"—"); };
+const posLong = id => { const p = POS.find(x=>x.id===id); return p ? `${p.a} · ${p.b}` : ""; };
 const ACTIVE = ["disponibile","impegnato"];
-const S = { db:null, user:null, me:null, names:{}, pieces:{}, orders:{}, count:{open:false,seen:{}}, ready:{pieces:false,orders:false,count:false}, slow:false, noDb:false, readOnly:false,
-  ui:{ filter:"tutti", find:{product:"",w:"2",l:""}, panel:"", panelFor:"", cut:{mode:"tutta",reason:"Campione",keep:"esce"}, scrapReason:"Troppo piccolo", scrapConfirm:false, selOrder:"", draft:{}, labelSet:"stampare", labelStart:1, closing:false, closeChoice:{} },
-  marked:new Set(), busy:false };
+const CATALOG = ["Abete","Betulla 30 mm","Cedro","Cipresso","Ginepro","Palma 40 mm","Rovere","Tasso 40 mm"];
+const REASONS = ["Campione","Posa senza ordine","Parte rovinata","Altro"];
+const FIRST_NEW = 117;
+const EXAMPLE = [["Tasso 40 mm",2,25,20,"A1-1"],["Tasso 40 mm",2,25,20,"A1-2"],["Tasso 40 mm",2,25,20,"A1-3"],["Cedro",2,25,20,"A2-1"],["Cedro",2,25,20,"A2-2"],["Palma 40 mm",2,25,25,"A3-1"],["Palma 40 mm",2,25,25,"A3-2"],["Rovere",4,25,20,"B1-2"],["Betulla 30 mm",2,25,15,"B2-1"],["Betulla 30 mm",2,25,15,"B2-2"]];
+const freshCut = () => ({mode:"tutta", reason:"Campione", keep:"esce"});
+const S = { db:null, user:null, me:null, names:{}, pieces:{}, orders:{}, stock:{}, pending:{}, seq:{next:FIRST_NEW}, count:{open:false}, ready:false, slow:false, noDb:false,
+  ui:{ filter:"tutto", find:{product:"",w:"2",l:""}, panel:"", panelFor:"", cut:freshCut(), fix:{}, move:{n:"1"}, scrapReason:"Troppo piccolo", scrapConfirm:false, selOrder:"", draft:{},
+       labelSet:"nuovi", sheets:1, labelStart:"1", closing:false, closeChoice:{}, stockFix:{}, stockEdit:{}, load:null, loadErr:"", other:{}, otherErr:"", link:{}, focus:"" },
+  marked:new Set(), hereSet:"", busy:false };
 
 const nf = new Intl.NumberFormat("it-IT",{maximumFractionDigits:2});
 const f = n => nf.format(Math.round((Number(n)||0)*100)/100);
 const dims = p => `${f(p.w)} × ${f(p.l)} m`;
 const sqm = p => `${f(p.w*p.l)} mq`;
 const num = v => { const n = parseFloat(String(v??"").replace(",",".")); return isFinite(n) ? n : NaN; };
+const int = v => { const n = num(v); return isFinite(n) ? Math.round(n) : NaN; };
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const day = ms => ms ? new Date(ms).toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit",year:"numeric"}) : "—";
 const stamp = ms => { const d = new Date(ms); return d.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit"}) + " " + d.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}); };
-const kindLabel = k => ({intero:"rotolo intero",residuo:"residuo",taglio:"taglio"}[k]||k||"");
-const stateLabel = (p) => p.missing && ACTIVE.includes(p.state) ? "Da cercare" : ({disponibile:"Disponibile",impegnato:"Impegnato",uscito:"Uscito",scartato:"Scartato"}[p.state]||p.state);
-const stateClass = (p) => p.missing && ACTIVE.includes(p.state) ? "st-cercare" : "st-"+p.state;
+const stateLabel = p => p.missing && ACTIVE.includes(p.state) ? "Da cercare" : ({disponibile:"Disponibile",impegnato:"Impegnato",uscito:"Uscito",scartato:"Scartato"}[p.state]||p.state);
+const stateClass = p => p.missing && ACTIVE.includes(p.state) ? "st-cercare" : "st-"+p.state;
 const pill = p => `<span class="chip ${stateClass(p)}">${esc(stateLabel(p))}</span>`;
 const route = () => decodeURIComponent((location.hash||"").replace(/^#/,"")) || "inventario";
 const go = h => { if (location.hash === "#"+h) render(); else location.hash = h; };
-const list = () => Object.values(S.pieces);
-const active = () => list().filter(p=>ACTIVE.includes(p.state));
-const qrUrl = h => BASE ? BASE + "#" + h : h;
+const isCode = r => /^R\d{3,5}$/.test(r);
+const pieces = () => Object.values(S.pieces);
+const activePieces = () => pieces().filter(p=>ACTIVE.includes(p.state));
+const groups = () => Object.values(S.stock).filter(g=>g.qty>0);
+const pendings = () => Object.values(S.pending).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+const rolls = () => groups().reduce((s,g)=>s+g.qty,0);
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,16);
+const stockKey = (p,w,l,loc) => `${slug(p)}-${Math.round(w*100)}x${Math.round(l*100)}-${loc}`;
+const products = () => [...new Set([...CATALOG, ...Object.values(S.stock).map(g=>g.product), ...pieces().map(p=>p.product)])].sort((a,b)=>a.localeCompare(b,"it"));
+const codeOf = n => "R"+String(n).padStart(4,"0");
+const nextFree = () => Number(S.seq.next)||FIRST_NEW;
+const qrUrl = h => BASE + "#" + h;
+const newId = () => ("P" + Date.now().toString(36) + Math.random().toString(36).slice(2,6)).replace(/[^A-Za-z0-9]/g,"");
+const fitsOrder = (x,o) => x.product===o.product && x.w>=o.w-0.001 && x.l>=o.l-0.001;
+const opts = (list, sel, ph) => (ph!=null?`<option value="">${esc(ph)}</option>`:"") + list.map(x=>{ const [v,l] = Array.isArray(x)?x:[x,x]; return `<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(l)}</option>`; }).join("");
+const posOpts = (sel, ph="Scegli…") => opts(SHELF.map(x=>[x.id, posLabel(x.id)]), sel, ph);
+const back = (h="inventario", t="Inventario") => `<a class="back" href="#${h}">← ${t}</a>`;
+const none = t => `<p class="small muted">${t}</p>`;
+const pl = (n, one, many) => `${n} ${n===1?one:many}`;
 
 function toast(html, ms=4200){ const t=document.getElementById("toast"); t.innerHTML=html; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>{t.hidden=true},ms); }
 
@@ -207,186 +262,323 @@ function toast(html, ms=4200){ const t=document.getElementById("toast"); t.inner
 function qrMatrix(text){ if(!window.qrcode) return null; try{ const q=qrcode(0,"M"); q.addData(text); q.make(); return q; }catch(e){ return null; } }
 function qrSvg(text){ const q=qrMatrix(text); if(!q) return `<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="#eee"/></svg>`; const n=q.getModuleCount(); let d=""; for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(q.isDark(r,c)) d+=`M${c} ${r}h1v1h-1z`; return `<svg viewBox="-2 -2 ${n+4} ${n+4}" shape-rendering="crispEdges" role="img" aria-label="QR"><rect x="-2" y="-2" width="${n+4}" height="${n+4}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; }
 
-/* ---------- writes ---------- */
-function hist(p, text){ const h = Array.isArray(p.history) ? p.history.slice(-59) : []; h.push({at:Date.now(), text, by:S.me||null}); return h; }
-async function upd(code, data){ await S.db.doc("pieces/"+code).update(data); }
-async function nextCode(){ const ref=S.db.doc("meta/seq"); const s=await ref.get(); const n=(s.exists && Number(s.data().next)) || 200; await ref.set({next:n+1}); return "R"+String(n).padStart(4,"0"); }
-async function run(fn){ if(S.busy) return; S.busy=true; render(); try{ await fn(); }catch(e){ console.error(e); toast(e && e.code==="invalid_argument" ? "Non hai i permessi per modificare questa prova." : "Salvataggio non riuscito. Riprova."); } finally { S.busy=false; render(); } }
+/* ---------- scritture ---------- */
+const hist = (x, text) => { const h = Array.isArray(x&&x.history) ? x.history.slice(-59) : []; h.push({at:Date.now(), text, by:S.me||null}); return h; };
+const doc = path => S.db.doc(path);
+async function run(fn){ if(S.busy) return; S.busy=true; render(); try{ await fn(); }catch(e){ console.error(e); toast("Salvataggio non riuscito. Riprova."); } finally { S.busy=false; render(); } }
+async function addStock(x, qty, text){
+  const key = stockKey(x.product, x.w, x.l, x.loc), g = S.stock[key];
+  if (g) await doc("stock/"+key).update({qty:(Number(g.qty)||0)+qty, history:hist(g,text)});
+  else await doc("stock/"+key).set({key, product:x.product, w:x.w, l:x.l, loc:x.loc, qty, history:hist(null,text)});
+  return key;
+}
+async function makePending(x, text){ const id=newId(), now=Date.now(); await doc("pending/"+id).set({id, product:x.product, w:x.w, l:x.l, loc:x.loc, order:x.order||"", createdAt:now, history:hist(null,text)}); return id; }
+async function attachLabel(code, src, text){
+  await doc("pieces/"+code).set({code, product:src.product, kind:"residuo", state:"disponibile", w:src.w, l:src.l, loc:src.loc, order:"", createdAt:Date.now(), lastSeen:null, missing:false, fromPending:src.id||"", history:hist(src, text)});
+  if (src.id) await doc("pending/"+src.id).delete();
+}
 
 /* ---------- render ---------- */
+let rq = 0;
+function scheduleRender(){ if (rq) return; rq = setTimeout(()=>{ rq=0; render(); afterData(); }, 0); }
+function navOf(r){ if (isCode(r) || r.startsWith("g-") || r.startsWith("p-")) return "inventario"; if (r.startsWith("pos-")) return S.count.open ? "conta" : "inventario"; return r; }
 function render(){
-  const r = route();
-  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on", a.dataset.r===r || (r.startsWith("R") && a.dataset.r==="inventario")));
-  const app = document.getElementById("app");
+  const r = route(), app = document.getElementById("app");
+  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on", a.dataset.r===navOf(r)));
   if (S.noDb) { app.innerHTML = `<div class="panel empty-state">Non riesco a leggere i dati della prova: ricarica la pagina tra qualche secondo.</div>`; return; }
-  if (!S.ready.pieces) { app.innerHTML = `<div class="panel empty-state">${S.slow ? "Non riesco ancora a raggiungere i dati della prova. Controlla la connessione." : "Carico i rotoli di prova…"}</div>`; return; }
-  if (!list().length) { app.innerHTML = `<div class="panel empty-state">Ancora nessun rotolo. I dati di prova arrivano tra un attimo.</div>`; return; }
-  let html = "";
-  if (/^R\d{3,5}$/.test(r)) html = viewPiece(r);
+  if (!S.ready) { app.innerHTML = `<div class="panel empty-state">${S.slow ? "Non riesco ancora a raggiungere i dati della prova. Controlla la connessione." : "Carico i dati di prova…"}</div>`; return; }
+  let html;
+  if (isCode(r)) html = S.pieces[r] ? viewPiece(r) : viewNewLabel(r);
+  else if (r.startsWith("g-")) html = viewGroup(r.slice(2));
+  else if (r.startsWith("p-")) html = viewPending(r.slice(2));
   else if (r.startsWith("pos-")) html = viewPos(r.slice(4));
+  else if (r==="carico") html = viewLoad();
   else if (r==="spedizioni") html = viewShipping();
   else if (r==="conta") html = viewCount();
   else if (r==="etichette") html = viewLabels();
   else html = viewInventory();
+  const a = document.activeElement, fid = a && a.id && app.contains(a) ? a.id : "", s1 = fid ? a.selectionStart : null, s2 = fid ? a.selectionEnd : null;
   app.innerHTML = html;
-  const focusId = S.ui.focus; if (focusId) { const el=document.getElementById(focusId); if (el) { el.focus(); if (el.setSelectionRange && el.type!=="number") { const v=el.value.length; el.setSelectionRange(v,v); } } S.ui.focus=""; }
+  const want = S.ui.focus || fid; S.ui.focus = "";
+  if (want) { const el = document.getElementById(want); if (el) { el.focus({preventScroll:true}); try { if (want===fid && s1!=null) el.setSelectionRange(s1,s2); else if (el.setSelectionRange) { const n=el.value.length; el.setSelectionRange(n,n); } } catch(e){} } }
+}
+const panelOpen = () => S.ui.panelFor===route() ? S.ui.panel : "";
+const pbtn = (id,label) => `<button class="${panelOpen()===id?"sel":""}" data-act="panel" data-v="${id}" ${S.busy?"disabled":""}>${label}</button>`;
+function histPanel(h, extra=""){
+  const xs = (Array.isArray(h)?h:[]).slice().reverse();
+  return `<section class="panel"><h2>Storico</h2><ul class="hist">${xs.map(e=>`<li><time>${stamp(e.at)}</time><span>${esc(e.text)}${e.by && S.names[e.by] ? `<div class="who">${esc(S.names[e.by])}</div>` : ""}</span></li>`).join("") || `<li><span class="muted">Nessun movimento.</span></li>`}</ul>${extra}</section>`;
 }
 
+function countBays(){ const ids = new Set(); groups().forEach(g=>ids.add(g.loc)); activePieces().forEach(p=>ids.add(p.loc)); Object.keys(S.count.visited||{}).forEach(i=>ids.add(i)); ids.delete("sped"); return SHELF.filter(x=>ids.has(x.id)).map(x=>x.id); }
 function countBanner(){
   if (!S.count.open) return "";
-  const exp = active().length, seen = Object.keys(S.count.seen||{}).filter(c=>S.pieces[c] && ACTIVE.includes(S.pieces[c].state)).length;
-  return `<div class="banner warn"><span><b>Conta in corso</b> · ${seen} di ${exp} pezzi visti${S.count.here?` · sei in ${esc(posLabel(S.count.here))}`:""}</span><a href="#conta" style="color:inherit">Apri la conta</a></div>`;
+  const v = Object.keys(S.count.visited||{}).length, tot = countBays().length;
+  return `<div class="banner warn"><span><b>Conta in corso</b> · ${v} di ${tot} campate${S.count.here?` · sei in ${esc(posLabel(S.count.here))}`:""}</span><a href="#conta" style="color:inherit">Apri la conta</a></div>`;
 }
 
+/* ---------- Inventario ---------- */
 function findResults(){
-  const fd = S.ui.find, W = num(fd.w), L = num(fd.l);
-  if (!(fd.product && L > 0)) return `<p class="small muted">Scegli il modello e la misura che ti serve: vedi subito quali pezzi bastano e dove sono, senza girare i rotoli.</p>`;
-  const c = active().filter(p=>p.state==="disponibile" && p.product===fd.product && p.w >= (W>0?W:0)-0.001 && p.l >= L-0.001).sort((a,b)=>(a.l-L)-(b.l-L) || (a.w-b.w));
-  return c.length ? `<div class="list">${c.map(p=>`<a class="cand" href="#${esc(p.code)}" style="text-decoration:none;color:inherit"><div><span class="code">${esc(p.code)}</span> · <span class="dims">${dims(p)}</span><div class="meta">${esc(kindLabel(p.kind))} · ${esc(posLabel(p.loc))}</div></div><span class="small" style="color:${p.l-L<0.05?"var(--ok)":"var(--muted)"}">${p.l-L<0.05?"misura esatta":"avanza "+f(p.l-L)+" m"}</span></a>`).join("")}</div>`
-    : `<p class="small muted">Nessun pezzo di ${esc(fd.product)} basta per ${f(L)} m. Prova un altro modello o una misura più corta.</p>`;
+  const fd = S.ui.find, W = num(fd.w)>0 ? num(fd.w) : 0, L = num(fd.l);
+  if (!(fd.product && L > 0)) return none("Scegli modello e misura: vedi subito se basta un residuo (meglio, così non tagli una bobina nuova) e in quali campate ci sono bobine intere.");
+  const ok = x => x.product===fd.product && x.w >= W-0.001 && x.l >= L-0.001;
+  const left = x => x.l-L<0.05 ? `<span class="small" style="color:var(--ok)">misura esatta</span>` : `<span class="small muted">avanza ${f(x.l-L)} m</span>`;
+  const rows = [
+    ...activePieces().filter(p=>p.state==="disponibile" && ok(p)).sort((a,b)=>a.l-b.l).map(p=>`<a class="cand" href="#${esc(p.code)}"><div><span class="code">${esc(p.code)}</span> · <span class="dims">${dims(p)}</span><div class="meta">residuo · ${esc(posLabel(p.loc))}</div></div>${left(p)}</a>`),
+    ...pendings().filter(ok).sort((a,b)=>a.l-b.l).map(p=>`<a class="cand" href="#p-${esc(p.id)}"><div><span class="dims">${dims(p)}</span> <span class="chip st-impegnato">da etichettare</span><div class="meta">residuo senza etichetta · ${esc(posLabel(p.loc))}</div></div>${left(p)}</a>`),
+    ...groups().filter(ok).sort((a,b)=>a.loc.localeCompare(b.loc)).map(g=>`<a class="cand" href="#g-${esc(g.key)}"><div><span class="code">${esc(posLabel(g.loc))}</span> · <span class="dims">${dims(g)}</span><div class="meta">bobina intera · ${g.qty} in campata</div></div>${left(g)}</a>`)
+  ];
+  return rows.length ? `<div class="list">${rows.join("")}</div>` : none(`Niente di ${esc(fd.product)} basta per ${f(L)} m.`);
 }
-
+function wholeItem(g, showLoc=true){ return `<a class="item" href="#g-${esc(g.key)}"><span class="${showLoc?"code":"chip qty"}" style="justify-self:start">${showLoc?esc(posLabel(g.loc)):`× ${g.qty}`}</span><span><span class="dims">${showLoc?dims(g):esc(g.product)}</span><div class="meta">${showLoc?"bobina intera · senza etichetta":`${dims(g)} · senza etichetta`}</div></span><span class="right">${showLoc?`<span class="chip qty">× ${g.qty}</span>`:""}</span></a>`; }
+function pieceItem(p){ return `<a class="item" href="#${esc(p.code)}"><span class="code">${esc(p.code)}</span><span><span class="dims">${dims(p)}</span> <span class="meta">· ${sqm(p)}</span><div class="meta">${p.l<1.5?"piccolo · ":""}${esc(posLabel(p.loc))}${p.order?` · ordine #${esc(p.order)}`:""}</div></span><span class="right">${pill(p)}</span></a>`; }
+function pendingItem(p){ return `<a class="item" href="#p-${esc(p.id)}"><span class="chip st-impegnato" style="justify-self:start">etichetta</span><span><span class="dims">${dims(p)}</span><div class="meta">${esc(p.product)} · ${esc(posLabel(p.loc))}${p.order?` · dal taglio per #${esc(p.order)}`:""}</div></span><span class="right"><span class="small muted">${stamp(p.createdAt)}</span></span></a>`; }
+function byProduct(xs, head, item){ const by = {}; xs.forEach(x=>(by[x.product] ||= []).push(x)); return Object.keys(by).sort((a,b)=>a.localeCompare(b,"it")).map(prod=>`<div class="group"><div class="group-h"><span>${esc(prod)}</span><small>${head(by[prod])}</small></div>${by[prod].map(item).join("")}</div>`).join(""); }
 function viewInventory(){
-  const all = list(), act = active();
-  const avail = act.filter(p=>p.state==="disponibile");
-  const toPrint = act.filter(p=>!p.labelPrinted).length;
-  const products = [...new Set(all.map(p=>p.product))].sort();
-  const fd = S.ui.find;
-  const flt = S.ui.filter;
-  const shown = all.filter(p => flt==="tutti" ? ACTIVE.includes(p.state) : flt==="residui" ? (p.state==="disponibile" && p.kind==="residuo") : flt==="impegnati" ? p.state==="impegnato" : !ACTIVE.includes(p.state));
-  const groups = {}; shown.forEach(p=>{ (groups[p.product] ||= []).push(p); });
-  const groupHtml = Object.keys(groups).sort().map(prod => {
-    const ps = groups[prod].sort((a,b)=> (a.kind===b.kind?0:a.kind==="intero"?-1:1) || b.l-a.l);
-    const mq = ps.filter(p=>p.state==="disponibile").reduce((s,p)=>s+p.w*p.l,0);
-    return `<div class="group"><div class="group-h"><span>${esc(prod)}</span><small>${f(mq)} mq disponibili</small></div>${ps.map(p=>`
-      <a class="item" href="#${esc(p.code)}"><span class="code">${esc(p.code)}</span>
-        <span><span class="dims">${dims(p)}</span> <span class="meta">· ${sqm(p)}</span><div class="meta">${esc(kindLabel(p.kind))}${p.kind==="residuo" && p.l<1.5 ? " · piccolo" : ""} · ${esc(posLabel(p.loc))}${p.order?` · ordine #${esc(p.order)}`:""}</div></span>
-        <span class="right">${pill(p)}${p.labelPrinted||!ACTIVE.includes(p.state)?"":`<span class="chip">etichetta da stampare</span>`}</span></a>`).join("")}</div>`;
-  }).join("") || `<p class="muted small" style="padding:12px 4px">Nessun pezzo con questo filtro.</p>`;
+  const gs = groups(), act = activePieces(), pen = pendings(), flt = S.ui.filter, fd = S.ui.find;
+  const mq = gs.reduce((s,g)=>s+g.qty*g.w*g.l,0) + act.filter(p=>p.state==="disponibile").reduce((s,p)=>s+p.w*p.l,0) + pen.reduce((s,p)=>s+p.w*p.l,0);
+  let body = "";
+  if (flt==="tutto" || flt==="intere") body += `<h3>Bobine intere · ${rolls()}</h3>` + (gs.length ? byProduct(gs.sort((a,b)=>a.loc.localeCompare(b.loc)), xs=>`${xs.reduce((s,g)=>s+g.qty,0)} bobine · ${f(xs.reduce((s,g)=>s+g.qty*g.w*g.l,0))} mq`, g=>wholeItem(g)) : none(`Nessuna. Registra un container da <a href="#carico">Carico</a>.`));
+  if (flt==="tutto" || flt==="residui") {
+    if (pen.length) body += `<h3>Da etichettare · ${pen.length}</h3><div class="list">${pen.map(pendingItem).join("")}</div>`;
+    body += `<h3>Residui con etichetta · ${act.length}</h3>` + (act.length ? byProduct(act.sort((a,b)=>b.l-a.l), xs=>`${f(xs.filter(p=>p.state==="disponibile").reduce((s,p)=>s+p.w*p.l,0))} mq disponibili`, pieceItem) : none("Nessuno."));
+  }
+  if (flt==="chiusi") { const gone = pieces().filter(p=>!ACTIVE.includes(p.state)); body += `<h3>Residui usciti e scartati · ${gone.length}</h3>` + (gone.length ? byProduct(gone, xs=>`${xs.length}`, pieceItem) : none("Nessuno.")); }
   return `${countBanner()}
-    <div class="note"><b>Come si usa:</b> stampa le etichette dalla scheda Etichette, poi inquadra un QR con la fotocamera del telefono: si apre la scheda di quel rotolo. Qui puoi anche cliccare un rotolo per vedere la stessa scheda.</div>
+    <div class="note"><b>Come funziona:</b> le bobine intere non hanno etichetta, si contano per campata (il container si registra da <a href="#carico">Carico</a>, senza scansioni). L'etichetta si attacca solo ai residui, al primo taglio: la inquadri e il residuo prende quel codice.</div>
     <div class="kpis">
-      <div class="kpi"><b>${act.length}</b><span>pezzi in magazzino</span></div>
-      <div class="kpi"><b>${f(avail.reduce((s,p)=>s+p.w*p.l,0))}</b><span>mq disponibili</span></div>
-      <div class="kpi"><b>${avail.filter(p=>p.kind==="residuo").length}</b><span>residui utilizzabili</span></div>
-      <div class="kpi"><b>${toPrint}</b><span>etichette da stampare</span></div>
+      <div class="kpi"><b>${rolls()}</b><span>bobine intere</span></div>
+      <div class="kpi"><b>${act.length}</b><span>residui con etichetta</span></div>
+      <div class="kpi"><b>${pen.length}</b><span>residui da etichettare</span></div>
+      <div class="kpi"><b>${f(mq)}</b><span>mq in magazzino</span></div>
     </div>
     <div class="grid2">
       <section class="panel"><h2>Trova un pezzo</h2>
-        <div class="row">
-          <label class="f">Modello<select id="find-product" data-find="product"><option value="">Scegli…</option>${products.map(p=>`<option ${p===fd.product?"selected":""}>${esc(p)}</option>`).join("")}</select></label>
-        </div>
+        <div class="row"><label class="f">Modello<select id="find-product" data-find="product">${opts(products(), fd.product, "Scegli…")}</select></label></div>
         <div class="row" style="margin-top:8px">
           <label class="f">Larghezza (m)<input id="find-w" inputmode="decimal" data-find="w" value="${esc(fd.w)}"></label>
           <label class="f">Lunghezza che serve (m)<input id="find-l" inputmode="decimal" data-find="l" value="${esc(fd.l)}" placeholder="8"></label>
         </div>
         <div style="margin-top:10px" id="find-results">${findResults()}</div>
       </section>
-      <section class="panel"><h2>Pezzi in magazzino</h2>
-        <div class="chips">${[["tutti","In magazzino"],["residui","Residui utilizzabili"],["impegnati","Impegnati"],["chiusi","Usciti e scartati"]].map(([k,l])=>`<button class="${flt===k?"sel":""}" data-act="filter" data-v="${k}">${l}</button>`).join("")}</div>
-        ${groupHtml}
+      <section class="panel"><div class="ph"><h2>In magazzino</h2><a class="btn" href="#carico">+ Carico container</a></div>
+        <div class="chips">${[["tutto","Tutto"],["intere","Bobine intere"],["residui","Residui"],["chiusi","Usciti e scartati"]].map(([k,l])=>`<button class="${flt===k?"sel":""}" data-act="filter" data-v="${k}">${l}</button>`).join("")}</div>
+        ${body}
       </section>
     </div>`;
 }
 
-function viewPiece(code){
-  const p = S.pieces[code];
-  if (!p) return `<a class="back" href="#inventario">← Inventario</a><div class="panel empty-state">Il codice <span class="code">${esc(code)}</span> non corrisponde a nessun pezzo di questa prova.</div>`;
-  const isActive = ACTIVE.includes(p.state);
-  const banners = [];
-  if (S.count.open && isActive && (S.count.seen||{})[code]) {
-    const exp = active().length, seen = Object.keys(S.count.seen||{}).filter(c=>S.pieces[c] && ACTIVE.includes(S.pieces[c].state)).length;
-    banners.push(`<div class="banner ok"><span>Segnato come visto per la conta · ${seen} di ${exp}</span><a href="#conta" style="color:inherit">Vai alla conta</a></div>`);
-    if (S.count.here && S.count.here !== p.loc) banners.push(`<div class="banner warn"><span>Il gestionale lo dava in ${esc(posLabel(p.loc))}, ma tu sei in ${esc(posLabel(S.count.here))}.</span><button data-act="move-here">Aggiorna posizione</button></div>`);
-  }
-  const waiting = Object.values(S.orders).filter(o=>o.status==="da-preparare" && o.product===p.product && p.state==="disponibile" && p.w>=o.w-0.001 && p.l>=o.l-0.001);
-  const waitingHtml = waiting.length ? `<div class="banner ok" style="margin:14px 0 0"><span>${waiting.length===1?"Un ordine aspetta":"Ordini che aspettano"} questo modello: ${waiting.map(o=>`#${esc(o.num)} (${dims(o)})`).join(", ")}</span>${waiting.map(o=>`<button data-act="use-for-order" data-o="${esc(o.num)}">Usalo per #${esc(o.num)}</button>`).join("")}</div>` : "";
-  const panel = S.ui.panelFor===code ? S.ui.panel : "";
-  const btn = (id,label)=>`<button class="${panel===id?"sel":""}" data-act="panel" data-v="${id}" ${S.busy?"disabled":""}>${label}</button>`;
-  let actions = "";
-  if (p.state==="disponibile") actions = `<div class="actions">${btn("cut","Ho tagliato…")}${btn("fix","Correggi misura")}${btn("move","Sposta")}${btn("scrap","Scarta")}</div>`;
-  else if (p.state==="impegnato") actions = `<p class="small muted" style="margin-top:14px">Impegnato per l'ordine #${esc(p.order)}. Tagli e uscita si registrano da Spedizioni.</p><div class="actions">${btn("move","Sposta")}<button data-act="open-order" data-o="${esc(p.order)}">Apri in Spedizioni</button></div>`;
-  else actions = `<p class="small muted" style="margin-top:14px">Questo pezzo non è più in magazzino. Lo storico resta consultabile.</p>`;
-  let form = "";
-  if (panel==="cut" && p.state==="disponibile") {
-    const c = S.ui.cut;
-    form = `<div class="form">
-      <div class="chips"><button class="${c.mode==="tutta"?"sel":""}" data-act="cut-mode" data-v="tutta">In lunghezza</button><button class="${c.mode==="striscia"?"sel":""}" data-act="cut-mode" data-v="striscia">Una striscia in larghezza</button></div>
-      ${c.mode==="tutta" ? `<label class="f">Metri di lunghezza tagliati<input id="cut-value" inputmode="decimal" data-cut="value" value="${esc(c.value||"")}" placeholder="3"></label>`
-        : `<label class="f">Larghezza della striscia (m), per tutta la lunghezza<input id="cut-sw" inputmode="decimal" data-cut="sw" value="${esc(c.sw||"")}" placeholder="0,5"></label>`}
-      <div id="cut-calc">${cutCalc(p)}</div>
-      <div class="small muted">Perché</div>
-      <div class="chips">${["Campione","Posa senza ordine","Parte rovinata","Altro"].map(x=>`<button class="${c.reason===x?"sel":""}" data-act="cut-reason" data-v="${x}">${x}</button>`).join("")}</div>
-      <div class="small muted">Il pezzo tagliato</div>
-      <div class="chips"><button class="${c.keep==="esce"?"sel":""}" data-act="cut-keep" data-v="esce">Esce dal magazzino</button><button class="${c.keep==="resta"?"sel":""}" data-act="cut-keep" data-v="resta">Resta in magazzino (nuovo codice)</button></div>
-      <button class="primary" data-act="cut-save" ${S.busy?"disabled":""}>Registra taglio</button></div>`;
-  }
-  if (panel==="fix" && p.state==="disponibile") {
-    form = `<div class="form"><div class="row"><label class="f">Larghezza (m)<input id="fix-w" inputmode="decimal" value="${esc(S.ui.fixW ?? f(p.w))}" data-fix="w"></label><label class="f">Lunghezza (m)<input id="fix-l" inputmode="decimal" value="${esc(S.ui.fixL ?? f(p.l))}" data-fix="l"></label></div>
-      <label class="f">Motivo (facoltativo)<input id="fix-why" data-fix="why" value="${esc(S.ui.fixWhy||"")}" placeholder="Rimisurato col metro"></label>
-      <div class="err">${esc(S.ui.fixErr||"")}</div><button class="primary" data-act="fix-save" ${S.busy?"disabled":""}>Salva misura</button></div>`;
-  }
-  if (panel==="move" && isActive) {
-    form = `<div class="form"><div class="small muted">Dove lo hai messo?</div><div class="chips">${POS.map(x=>`<button class="${x.id===p.loc?"sel":""}" data-act="move" data-v="${x.id}" ${S.busy?"disabled":""}>${esc(posLabel(x.id))}</button>`).join("")}</div></div>`;
-  }
-  if (panel==="scrap" && p.state==="disponibile") {
-    form = `<div class="form"><div class="small muted">Perché lo scarti</div><div class="chips">${["Troppo piccolo","Rovinato","Altro"].map(x=>`<button class="${S.ui.scrapReason===x?"sel":""}" data-act="scrap-reason" data-v="${x}">${x}</button>`).join("")}</div>
-      ${S.ui.scrapConfirm ? `<div class="banner warn" style="margin:0"><span>Confermi? ${esc(p.code)} esce dall'inventario come scarto.</span><button class="danger" data-act="scrap-save" ${S.busy?"disabled":""}>Sì, scarta</button></div>` : `<button class="danger" data-act="scrap-ask">Scarta il pezzo</button>`}</div>`;
-  }
-  const h = (Array.isArray(p.history)?p.history:[]).slice().reverse();
-  return `<a class="back" href="#inventario">← Inventario</a>${banners.join("")}
-    <div class="grid2b">
-      <section class="panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="code" style="font-size:18px">${esc(p.code)}</span>${pill(p)}</div>
-        <div class="sub" style="margin-top:2px">${esc(p.product)} · ${esc(kindLabel(p.kind))}</div>
-        <div class="big" style="margin-top:12px">${dims(p)}</div>
-        <div class="sub">${sqm(p)} · ${esc(posLabel(p.loc))}${p.lastSeen?` · visto il ${day(p.lastSeen)}`:""}</div>
-        ${actions}${form}${panel?"":waitingHtml}
-      </section>
-      <section class="panel"><h2>Storico</h2>
-        <ul class="hist">${h.map(e=>`<li><time>${stamp(e.at)}</time><span>${esc(e.text)}${e.by && S.names[e.by] ? `<div class="who">${esc(S.names[e.by])}</div>` : ""}</span></li>`).join("") || `<li><span class="muted">Nessun movimento.</span></li>`}</ul>
-        <div style="display:flex;gap:12px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
-          <div style="width:84px;flex:none;background:#fff;border-radius:6px;padding:4px">${qrSvg(qrUrl(p.code))}</div>
-          <div class="small muted">Il QR dell'etichetta porta qui. ${p.labelPrinted?"Etichetta già stampata.":"Etichetta ancora da stampare."} <a href="#etichette" style="color:var(--accent)">Vai alle etichette</a></div>
-        </div>
-      </section>
-    </div>`;
+/* ---------- Bobine intere di una campata ---------- */
+function gcutCalc(g){
+  const c = S.ui.cut, v = num(c.value);
+  if (!c.value) return "";
+  if (!(v>0)) return `<div class="err">Scrivi i metri tagliati</div>`;
+  if (v>g.l+0.001) return `<div class="err">Una bobina è lunga ${f(g.l)} m</div>`;
+  const rest = g.l - v;
+  return `<div class="calc">${esc(`Restano ${g.qty-1} bobine intere in ${posLabel(g.loc)}. ${rest<=0.05 ? "Hai usato tutta la bobina." : `Sul tubo resta ${f(g.w)} × ${f(rest)} m: attacca un'etichetta nuova e inquadrala.`}`)}</div>`;
 }
-
 function cutCalc(p){
   const c = S.ui.cut, v = num(c.value), sw = num(c.sw); let calc = "", bad = "";
-  if (c.mode==="tutta") { if (v>0 && v<=p.l+0.001) calc = p.l - v <= 0.05 ? "Il rotolo finisce: non resta niente sul tubo" : `Sul tubo resta ${f(p.w)} × ${f(p.l-v)} m · ${f(p.w*(p.l-v))} mq`; else if (c.value) bad = v>p.l ? `Il pezzo è lungo solo ${f(p.l)} m` : "Scrivi i metri tagliati"; }
+  if (c.mode==="tutta") { if (v>0 && v<=p.l+0.001) calc = p.l - v <= 0.05 ? "Il residuo finisce: togli l'etichetta" : `Sul tubo resta ${f(p.w)} × ${f(p.l-v)} m · ${f(p.w*(p.l-v))} mq, stessa etichetta`; else if (c.value) bad = v>p.l ? `Il pezzo è lungo solo ${f(p.l)} m` : "Scrivi i metri tagliati"; }
   else { if (sw>0 && sw<p.w-0.001) calc = `Resta ${f(p.w-sw)} × ${f(p.l)} m · la striscia è ${f(sw)} × ${f(p.l)} m`; else if (c.sw) bad = `La striscia deve essere più stretta di ${f(p.w)} m`; }
   return `<div class="err">${esc(bad)}</div>${calc?`<div class="calc">${esc(calc)}</div>`:""}`;
 }
+function cutForm(x, isGroup){
+  const c = S.ui.cut;
+  return `<div class="form">
+    ${isGroup ? "" : `<div class="chips"><button class="${c.mode==="tutta"?"sel":""}" data-act="cut-mode" data-v="tutta">In lunghezza</button><button class="${c.mode==="striscia"?"sel":""}" data-act="cut-mode" data-v="striscia">Una striscia in larghezza</button></div>`}
+    ${isGroup || c.mode==="tutta" ? `<label class="f">Metri di lunghezza tagliati<input id="cut-value" inputmode="decimal" data-cut="value" value="${esc(c.value||"")}" placeholder="3"></label>`
+      : `<label class="f">Larghezza della striscia (m), per tutta la lunghezza<input id="cut-sw" inputmode="decimal" data-cut="sw" value="${esc(c.sw||"")}" placeholder="0,5"></label>`}
+    <div id="cut-calc">${isGroup ? gcutCalc(x) : cutCalc(x)}</div>
+    <div class="small muted">Perché${isGroup ? " (per un ordine si registra da Spedizioni)" : ""}</div>
+    <div class="chips">${REASONS.map(r=>`<button class="${c.reason===r?"sel":""}" data-act="cut-reason" data-v="${r}">${r}</button>`).join("")}</div>
+    <div class="small muted">Il pezzo tagliato</div>
+    <div class="chips"><button class="${c.keep==="esce"?"sel":""}" data-act="cut-keep" data-v="esce">Esce dal magazzino</button><button class="${c.keep==="resta"?"sel":""}" data-act="cut-keep" data-v="resta">Resta in magazzino (avrà un'etichetta)</button></div>
+    <button class="primary" data-act="${isGroup?"gcut-save":"cut-save"}" ${S.busy?"disabled":""}>Registra taglio</button></div>`;
+}
+const posChips = (cur, act) => `<div class="chips">${SHELF.map(x=>`<button class="${x.id===cur?"sel":""}" data-act="${act}" data-v="${x.id}" ${S.busy?"disabled":""}>${esc(posLabel(x.id))}</button>`).join("")}</div>`;
+function waitingBanner(x, src){
+  const w = Object.values(S.orders).filter(o=>o.status==="da-preparare" && fitsOrder(x,o));
+  return w.length ? `<div class="banner ok" style="margin:14px 0 0"><span>${w.length===1?"Un ordine aspetta":"Ordini che aspettano"} questo modello: ${w.map(o=>`#${esc(o.num)} (${dims(o)})`).join(", ")}</span>${w.map(o=>`<button data-act="use-for-order" data-o="${esc(o.num)}" data-src="${esc(src)}">Usalo per #${esc(o.num)}</button>`).join("")}</div>` : "";
+}
+function viewGroup(key){
+  const g = S.stock[key];
+  if (!g) return `${back()}<div class="panel empty-state">Gruppo di bobine non trovato.</div>`;
+  const panel = panelOpen(); let form = "";
+  if (panel==="gcut" && g.qty>0) form = cutForm(g, true);
+  if (panel==="gmove" && g.qty>0) form = `<div class="form"><label class="f">Quante bobine sposti (su ${g.qty})<input id="gmove-n" inputmode="numeric" data-gmove="1" value="${esc(S.ui.move.n)}"></label><div class="small muted">Dove le hai messe?</div>${posChips(g.loc,"gmove")}</div>`;
+  if (panel==="gfix" && g.qty>0) form = `<div class="form"><label class="f">Quante bobine ci sono davvero<input id="gfix-n" inputmode="numeric" data-fix="n" value="${esc(S.ui.fix.n ?? String(g.qty))}"></label><label class="f">Motivo (facoltativo)<input id="gfix-why" data-fix="why" value="${esc(S.ui.fix.why||"")}" placeholder="Ricontate"></label><div class="err">${esc(S.ui.fix.err||"")}</div><button class="primary" data-act="gfix-save" ${S.busy?"disabled":""}>Salva</button></div>`;
+  return `${back()}${countBanner()}<div class="grid2b"><section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><a class="code" href="#pos-${esc(g.loc)}" style="font-size:18px;color:inherit">${esc(posLabel(g.loc))}</a><span class="chip">bobine intere · senza etichetta</span></div>
+      <div class="sub" style="margin-top:2px">${esc(g.product)} · ${dims(g)} ciascuna</div>
+      <div class="big" style="margin-top:12px">${g.qty} ${g.qty===1?"bobina":"bobine"}</div>
+      <div class="sub">${f(g.qty*g.w*g.l)} mq · ${esc(posLong(g.loc))}</div>
+      ${g.qty>0 ? `<div class="actions">${pbtn("gcut","Ho tagliato da una bobina")}${pbtn("gmove","Sposta")}${pbtn("gfix","Correggi il numero")}<a class="btn" href="#pos-${esc(g.loc)}" style="text-align:center">Apri la campata</a></div>` : `<p class="small muted" style="margin-top:14px">Qui non ci sono più bobine intere di questo tipo.</p>`}
+      ${form}${panel || !(g.qty>0) ? "" : waitingBanner(g, "g:"+g.key)}
+    </section>${histPanel(g.history, `<p class="small muted" style="margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line)">Le bobine intere non hanno un'etichetta loro: si trovano col QR della campata, attaccato al montante ad altezza occhi. L'etichetta arriva al primo taglio, sul residuo.</p>`)}</div>`;
+}
 
+/* ---------- Residui ---------- */
+function viewPiece(code){
+  const p = S.pieces[code], isActive = ACTIVE.includes(p.state), banners = [];
+  if (S.count.open && isActive && (S.count.seen||{})[code]) {
+    banners.push(`<div class="banner ok"><span>Visto per la conta${S.count.here?` in ${esc(posLabel(S.count.here))}`:""}.</span>${S.count.here?`<a href="#pos-${esc(S.count.here)}" style="color:inherit">Torna alla campata</a>`:`<a href="#conta" style="color:inherit">Vai alla conta</a>`}</div>`);
+    if (S.count.here && S.count.here !== p.loc) banners.push(`<div class="banner warn"><span>Il gestionale lo dava in ${esc(posLabel(p.loc))}, ma tu sei in ${esc(posLabel(S.count.here))}. Alla chiusura della conta la posizione si aggiorna.</span><button data-act="move-here">Aggiorna adesso</button></div>`);
+  }
+  const panel = panelOpen(); let actions = "", form = "";
+  if (p.state==="disponibile") actions = `<div class="actions">${pbtn("cut","Ho tagliato…")}${pbtn("fix","Correggi misura")}${pbtn("move","Sposta")}${pbtn("scrap","Scarta")}</div>`;
+  else if (p.state==="impegnato") actions = `<p class="small muted" style="margin-top:14px">Impegnato per l'ordine #${esc(p.order)}. L'uscita si registra da Spedizioni.</p><div class="actions">${pbtn("move","Sposta")}<button data-act="open-order" data-o="${esc(p.order)}">Apri in Spedizioni</button></div>`;
+  else actions = `<p class="small muted" style="margin-top:14px">Questo residuo non è più in magazzino. Lo storico resta consultabile.</p>`;
+  if (panel==="cut" && p.state==="disponibile") form = cutForm(p, false);
+  if (panel==="fix" && p.state==="disponibile") form = `<div class="form"><div class="row"><label class="f">Larghezza (m)<input id="fix-w" inputmode="decimal" value="${esc(S.ui.fix.w ?? f(p.w))}" data-fix="w"></label><label class="f">Lunghezza (m)<input id="fix-l" inputmode="decimal" value="${esc(S.ui.fix.l ?? f(p.l))}" data-fix="l"></label></div>
+      <label class="f">Motivo (facoltativo)<input id="fix-why" data-fix="why" value="${esc(S.ui.fix.why||"")}" placeholder="Rimisurato col metro"></label>
+      <div class="err">${esc(S.ui.fix.err||"")}</div><button class="primary" data-act="fix-save" ${S.busy?"disabled":""}>Salva misura</button></div>`;
+  if (panel==="move" && isActive) form = `<div class="form"><div class="small muted">Dove lo hai messo?</div>${posChips(p.loc,"move")}</div>`;
+  if (panel==="scrap" && p.state==="disponibile") form = `<div class="form"><div class="small muted">Perché lo scarti</div><div class="chips">${["Troppo piccolo","Rovinato","Altro"].map(x=>`<button class="${S.ui.scrapReason===x?"sel":""}" data-act="scrap-reason" data-v="${x}">${x}</button>`).join("")}</div>
+      ${S.ui.scrapConfirm ? `<div class="banner warn" style="margin:0"><span>Confermi? ${esc(p.code)} esce dall'inventario come scarto.</span><button class="danger" data-act="scrap-save" ${S.busy?"disabled":""}>Sì, scarta</button></div>` : `<button class="danger" data-act="scrap-ask">Scarta il pezzo</button>`}</div>`;
+  return `${back()}${banners.join("")}
+    <div class="grid2b">
+      <section class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="code" style="font-size:18px">${esc(p.code)}</span>${pill(p)}</div>
+        <div class="sub" style="margin-top:2px">${esc(p.product)} · residuo con etichetta</div>
+        <div class="big" style="margin-top:12px">${dims(p)}</div>
+        <div class="sub">${sqm(p)} · ${esc(posLabel(p.loc))}${p.lastSeen?` · visto il ${day(p.lastSeen)}`:""}</div>
+        ${actions}${form}${panel || p.state!=="disponibile" ? "" : waitingBanner(p, p.code)}
+      </section>
+      ${histPanel(p.history, `<div style="display:flex;gap:12px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+          <div style="width:84px;flex:none;background:#fff;border-radius:6px;padding:4px">${qrSvg(qrUrl(p.code))}</div>
+          <div class="small muted">Il QR dell'etichetta porta qui. Se l'etichetta si rovina, <a href="#etichette" data-act="label-set" data-v="ristampa" style="color:var(--accent)">ristampala</a>: il codice resta lo stesso.</div></div>`)}
+    </div>`;
+}
+function suggestCode(){ for (let n=FIRST_NEW; n<nextFree(); n++) { const c = codeOf(n); if (!S.pieces[c]) return c; } return codeOf(nextFree()); }
+function viewPending(id){
+  const p = S.pending[id];
+  if (!p) { const lab = pieces().find(x=>x.fromPending===id); return `${back()}<div class="panel empty-state">${lab ? `Questo residuo ha già l'etichetta <a class="code" href="#${esc(lab.code)}" style="color:var(--accent)">${esc(lab.code)}</a>.` : "Questo residuo non c'è più."}</div>`; }
+  const panel = panelOpen(); let form = "";
+  if (panel==="pmove") form = `<div class="form"><div class="small muted">Dove lo hai messo?</div>${posChips(p.loc,"pmove")}</div>`;
+  if (panel==="pscrap") form = `<div class="form">${S.ui.scrapConfirm ? `<div class="banner warn" style="margin:0"><span>Confermi? Il residuo esce dall'inventario come scarto.</span><button class="danger" data-act="pscrap-save" ${S.busy?"disabled":""}>Sì, scarta</button></div>` : `<p class="small muted" style="margin:0">Se è troppo piccolo per servire, scartalo senza sprecare un'etichetta.</p><button class="danger" data-act="scrap-ask">Scarta il residuo</button>`}</div>`;
+  return `${back()}${countBanner()}<div class="grid2b"><section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="sub">${esc(p.product)} · residuo</span><span class="chip st-impegnato">da etichettare</span></div>
+      <div class="big" style="margin-top:12px">${dims(p)}</div>
+      <div class="sub">${sqm(p)} · ${esc(posLabel(p.loc))}${p.order?` · dal taglio per #${esc(p.order)}`:""}</div>
+      <div class="banner warn" style="margin:14px 0 0"><span><b>Prendi un'etichetta nuova dal foglio</b>, attaccala al tubo e inquadrala col telefono: questo residuo prende quel codice.</span></div>
+      <div class="row" style="margin-top:12px"><label class="f">Oppure scrivi il codice dell'etichetta<input id="link-code" data-link="${esc(id)}" value="${esc(S.ui.link[id] ?? suggestCode())}" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><button class="primary" data-act="link" style="flex:0 0 auto" ${S.busy?"disabled":""}>Collega</button></div>
+      <div class="actions">${pbtn("pmove","Sposta")}${pbtn("pscrap","Scarta")}</div>${form}
+    </section>${histPanel(p.history)}</div>`;
+}
+function viewNewLabel(code){
+  const here = S.count.open ? S.count.here : "";
+  const pen = pendings().sort((a,b)=>(b.loc===here)-(a.loc===here) || (b.createdAt||0)-(a.createdAt||0));
+  const o = S.ui.other, n = Number(code.slice(1));
+  return `${back()}<section class="panel" style="max-width:760px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="code" style="font-size:18px">${esc(code)}</span><span class="chip st-impegnato">etichetta nuova</span></div>
+      <p>Questa etichetta non è ancora attaccata a nessun pezzo. <b>A quale residuo la stai attaccando?</b></p>
+      ${n>=101 && n<FIRST_NEW ? `<p class="small muted">Nella prima prova i codici fino a R0116 erano anche sulle bobine intere: ora le intere non hanno etichetta, quindi questo codice è di nuovo libero.</p>` : ""}
+      <h3>Residui appena tagliati · ${pen.length}</h3>
+      ${pen.map(p=>`<div class="cand"><div><span class="dims">${esc(p.product)} · ${dims(p)}</span><div class="meta">${esc(posLabel(p.loc))}${p.order?` · dal taglio per #${esc(p.order)}`:""} · ${stamp(p.createdAt)}</div></div><button class="primary" data-act="attach" data-v="${esc(p.id)}" ${S.busy?"disabled":""}>È questo</button></div>`).join("") || none("Nessun residuo aspetta un'etichetta.")}
+      <h3>Un residuo già in magazzino, senza etichetta</h3>
+      <p class="small muted" style="margin:0 0 8px">Per i residui di oggi col biglietto scritto a mano: li registri la prima volta che li tocchi, senza rifare l'inventario.</p>
+      <div class="row"><label class="f">Modello<select id="oth-product" data-other="product">${opts(products(), o.product||"", "Scegli…")}</select></label><label class="f">Dove<select id="oth-loc" data-other="loc">${posOpts(o.loc||here||"")}</select></label></div>
+      <div class="row" style="margin-top:8px"><label class="f">Larghezza (m)<input id="oth-w" data-other="w" inputmode="decimal" value="${esc(o.w??"2")}"></label><label class="f">Lunghezza (m)<input id="oth-l" data-other="l" inputmode="decimal" value="${esc(o.l||"")}" placeholder="7,5"></label></div>
+      <div class="err">${esc(S.ui.otherErr||"")}</div>
+      <button data-act="attach-other" ${S.busy?"disabled":""}>Registra con ${esc(code)}</button>
+    </section>`;
+}
+
+/* ---------- Campata ---------- */
+function pRow(p, extra){ return `<div class="cand"><a href="#${esc(p.code)}" style="color:inherit;text-decoration:none;min-width:0"><span class="code">${esc(p.code)}</span> · <span class="dims">${dims(p)}</span><div class="meta">${esc(p.product)} · ${esc(posLabel(p.loc))}</div></a>${extra}</div>`; }
+function stockCountRow(g){
+  const ok = (S.count.stockOk||{})[g.key], editing = S.ui.stockEdit[g.key];
+  const label = `<div><a href="#g-${esc(g.key)}" class="dims" style="color:inherit;text-decoration:none">${esc(g.product)} · ${dims(g)}</a><div class="meta">il gestionale dice <b>${g.qty}</b></div></div>`;
+  if (ok && !editing) { const same = ok.qty===g.qty; return `<div class="cand cnt">${label}<div class="tight"><span class="chip ${same?"st-disponibile":"st-impegnato"}">${same?`✓ ${ok.qty}, giuste`:`contate ${ok.qty}`}</span><button data-act="stock-edit" data-v="${esc(g.key)}">Cambia</button></div></div>`; }
+  return `<div class="cand cnt">${label}<div class="tight"><button class="primary" data-act="stock-ok" data-v="${esc(g.key)}" ${S.busy?"disabled":""}>Giusto, ${g.qty}</button><input id="sf-${esc(g.key)}" inputmode="numeric" placeholder="altro" aria-label="Quante ne vedi" data-stockfix="${esc(g.key)}" value="${esc(S.ui.stockFix[g.key] ?? "")}"><button data-act="stock-set" data-v="${esc(g.key)}" ${S.busy?"disabled":""}>Salva</button></div></div>`;
+}
+function posCount(id, gs, ps, pen){
+  const seen = S.count.seen||{}, at = S.count.seenPos||{};
+  const foundHere = activePieces().filter(p=>seen[p.code] && at[p.code]===id);
+  const ok = [...foundHere.filter(p=>p.loc===id), ...ps.filter(p=>seen[p.code] && !at[p.code])];
+  const fromElsewhere = foundHere.filter(p=>p.loc!==id), notYet = ps.filter(p=>!seen[p.code]);
+  const seenElsewhere = ps.filter(p=>seen[p.code] && at[p.code] && at[p.code]!==id);
+  const sub = t => `<div class="small muted" style="margin:10px 0 4px">${t}</div>`;
+  return `<h3>1 · Bobine intere: conta a occhio</h3>
+    ${gs.length ? `<p class="small muted" style="margin:0 0 4px">Niente scansioni, anche se sono in alto: se il numero è giusto tocca «Giusto», altrimenti scrivi quante ne vedi.</p>${gs.map(stockCountRow).join("")}` : none("Nessuna registrata qui.")}
+    <h3>2 · Residui: inquadra le etichette · ${ok.length} di ${ps.length}</h3>
+    ${notYet.length ? sub("Ancora da trovare:") + notYet.map(p=>pRow(p, `<button data-act="seen" data-v="${esc(p.code)}" data-pos="${esc(id)}" title="Come se avessi inquadrato l'etichetta">Visto</button>`)).join("") : (ps.length ? `<p class="small" style="color:var(--ok)">Tutti i residui di questa campata sono stati visti.</p>` : none("Nessun residuo registrato qui."))}
+    ${ok.length ? sub("Visti qui:") + ok.map(p=>pRow(p, `<span class="chip st-disponibile">visto</span>`)).join("") : ""}
+    ${fromElsewhere.length ? sub("Trovati qui ma registrati altrove:") + fromElsewhere.map(p=>pRow(p, `<span class="chip st-impegnato">era in ${esc(posLabel(p.loc))}</span>`)).join("") : ""}
+    ${seenElsewhere.length ? sub("Registrati qui ma visti in un'altra campata:") + seenElsewhere.map(p=>pRow(p, `<span class="chip">visto in ${esc(posLabel(at[p.code]))}</span>`)).join("") : ""}
+    ${pen.length ? `<h3>Da etichettare · ${pen.length}</h3><p class="small muted" style="margin:0 0 4px">Non entrano nella conta: attacca un'etichetta nuova e inquadrala.</p><div class="list">${pen.map(pendingItem).join("")}</div>` : ""}`;
+}
 function viewPos(id){
   const pos = POS.find(x=>x.id===id);
-  if (!pos) return `<a class="back" href="#inventario">← Inventario</a><div class="panel empty-state">Posizione sconosciuta.</div>`;
-  const here = active().filter(p=>p.loc===id).sort((a,b)=>a.product.localeCompare(b.product)||b.l-a.l);
-  const isHere = S.count.open && S.count.here===id;
-  return `<a class="back" href="#inventario">← Inventario</a>${countBanner()}
+  if (!pos) return `${back()}<div class="panel empty-state">Posizione sconosciuta.</div>`;
+  const gs = groups().filter(g=>g.loc===id).sort((a,b)=>a.product.localeCompare(b.product,"it"));
+  const ps = activePieces().filter(p=>p.loc===id).sort((a,b)=>a.product.localeCompare(b.product,"it")||b.l-a.l);
+  const pen = pendings().filter(p=>p.loc===id);
+  const c = S.count, counting = !!c.open, isHere = counting && c.here===id, nR = gs.reduce((s,g)=>s+g.qty,0);
+  const body = counting ? posCount(id, gs, ps, pen)
+    : `<h3>Bobine intere · ${nR}</h3>${gs.length ? `<div class="list">${gs.map(g=>wholeItem(g,false)).join("")}</div>` : none("Nessuna.")}
+       <h3>Residui con etichetta · ${ps.length}</h3>${ps.length ? `<div class="list">${ps.map(pieceItem).join("")}</div>` : none("Nessuno.")}
+       ${pen.length ? `<h3>Da etichettare · ${pen.length}</h3><div class="list">${pen.map(pendingItem).join("")}</div>` : ""}`;
+  return `${counting ? back("conta","Conta") : back()}${countBanner()}
     <section class="panel"><div class="code" style="font-size:22px">${esc(posLabel(id))}</div><div class="sub">${esc(pos.a)} · ${esc(pos.b)}</div>
-    ${S.count.open ? (isHere ? `<div class="banner ok" style="margin-top:12px"><span>Sei qui: i rotoli che scansioni adesso vengono controllati su questa posizione.</span></div>` : `<div style="margin-top:12px"><button class="primary" data-act="here" data-v="${esc(id)}">Sono a questa campata</button> <span class="small muted">Poi scansiona i rotoli che vedi.</span></div>`) : ""}
-    ${S.count.open ? posCountGroups(id, here) : `<h3>Registrati qui (${here.length})</h3>${posRows(here, () => "")}`}</section>`;
+    ${counting ? (isHere ? `<div class="banner ok" style="margin-top:12px"><span>Sei qui: conta le bobine intere e inquadra i residui.</span></div>` : `<div style="margin-top:12px"><button class="primary" data-act="here" data-v="${esc(id)}">Sono a questa campata</button></div>`) : ""}
+    ${body}</section>`;
 }
 
-function posRows(ps, extra){
-  return `<div class="list">${ps.map(p=>`<a class="item" href="#${esc(p.code)}"><span class="code">${esc(p.code)}</span><span><span class="dims">${dims(p)}</span><div class="meta">${esc(p.product)} · ${esc(kindLabel(p.kind))}</div></span><span class="right">${pill(p)}${extra(p)}</span></a>`).join("") || `<p class="small muted">Nessuno.</p>`}</div>`;
+/* ---------- Carico container ---------- */
+const blankRow = () => ({product:"", w:"2", l:"25", qty:"", loc:""});
+function loadRows(){ return (S.ui.load ? S.ui.load.rows : []).map(r=>({product:r.product, w:num(r.w), l:num(r.l), qty:int(r.qty), loc:r.loc})); }
+function loadTotal(){
+  const ok = loadRows().filter(r=>r.product && r.w>0 && r.l>0 && r.qty>0 && r.loc);
+  const n = ok.reduce((s,r)=>s+r.qty,0);
+  return n ? `Totale: <b>${n} bobine</b> · ${f(ok.reduce((s,r)=>s+r.qty*r.w*r.l,0))} mq · ${new Set(ok.map(r=>r.loc)).size} campate` : `Totale: nessuna riga completa.`;
 }
-function posCountGroups(id, registered){
-  const seen = S.count.seen||{}, at = S.count.seenPos||{};
-  const foundHere = active().filter(p=>seen[p.code] && at[p.code]===id);
-  const ok = [...foundHere.filter(p=>p.loc===id), ...registered.filter(p=>seen[p.code] && !at[p.code])], fromElsewhere = foundHere.filter(p=>p.loc!==id);
-  const notYet = registered.filter(p=>!seen[p.code]);
-  const seenElsewhere = registered.filter(p=>seen[p.code] && at[p.code] && at[p.code]!==id);
-  return `<p class="small muted" style="margin:12px 0 0">Il gestionale sa dove <i>dovrebbe</i> essere ogni rotolo. Quello che c'è <i>davvero</i> lo dici tu scansionando: ogni etichetta letta qui conferma che quel rotolo è su questa campata.</p>
-    <h3>Confermati qui (${ok.length})</h3>${ok.length ? posRows(ok, p => `<span class="chip st-disponibile">visto</span>`) : `<p class="small muted">Nessuno: scansiona le etichette dei rotoli che vedi.</p>`}
-    <h3>Trovati qui ma registrati altrove (${fromElsewhere.length})</h3>${fromElsewhere.length ? posRows(fromElsewhere, p => `<span class="chip st-impegnato">era in ${esc(posLabel(p.loc))}</span>`) : `<p class="small muted">Nessuno.</p>`}
-    <h3>Dovrebbero essere qui, non ancora scansionati (${notYet.length})</h3>${posRows(notYet, p => `<span class="chip">da trovare</span>`)}
-    ${seenElsewhere.length?`<h3>Registrati qui ma visti in un'altra campata (${seenElsewhere.length})</h3>${posRows(seenElsewhere, p => `<span class="chip">visto in ${esc(posLabel(at[p.code]))}</span>`)}`:""}`;
+function viewLoad(){
+  const L = S.ui.load ||= {ref:"", rows:[blankRow()]};
+  return `<div class="grid2">
+    <section class="panel"><h2>Carico container</h2>
+      <p>Niente scansioni: scrivi quante bobine metti in ogni campata, come sulla packing list. Un container da 200 bobine sono 8–10 righe.</p>
+      <p class="small muted">Le bobine intere non hanno etichetta. La prima etichetta arriva al primo taglio, sul residuo che avanza.</p>
+      <button data-act="ld-example">Esempio: container da 200 bobine</button>
+    </section>
+    <section class="panel">
+      <label class="f">Riferimento (container, fattura)<input id="ld-ref" value="${esc(L.ref)}" placeholder="MSKU 1234567" autocomplete="off"></label>
+      <div style="margin-top:10px">${L.rows.map((r,i)=>`<div class="loadrow">
+        <label class="f c-prod">Modello<select id="ld-${i}-product" data-load="${i}" data-k="product">${opts(products(), r.product, "Scegli…")}</select></label>
+        <label class="f">Larg. m<input id="ld-${i}-w" data-load="${i}" data-k="w" inputmode="decimal" value="${esc(r.w)}"></label>
+        <label class="f">Lung. m<input id="ld-${i}-l" data-load="${i}" data-k="l" inputmode="decimal" value="${esc(r.l)}"></label>
+        <label class="f">Bobine<input id="ld-${i}-qty" data-load="${i}" data-k="qty" inputmode="numeric" value="${esc(r.qty)}" placeholder="20"></label>
+        <label class="f c-loc">Campata<select id="ld-${i}-loc" data-load="${i}" data-k="loc">${posOpts(r.loc)}</select></label>
+        <button class="x" data-act="ld-del" data-v="${i}" aria-label="Togli la riga ${i+1}" title="Togli la riga">×</button></div>`).join("")}</div>
+      <div style="margin-top:10px"><button data-act="ld-add">+ Aggiungi riga</button></div>
+      <p class="small" id="ld-total" style="margin:12px 0 6px">${loadTotal()}</p>
+      <div class="err">${esc(S.ui.loadErr||"")}</div>
+      <button class="primary" data-act="ld-save" ${S.busy?"disabled":""}>Registra carico</button>
+    </section></div>`;
 }
 
+/* ---------- Spedizioni ---------- */
+const isStockPick = pk => !!pk && (pk.kind==="stock" || (!pk.kind && !/^R\d/.test(String(pk.src||""))));
+function draftSrc(d){ return d ? (d.src.startsWith("g:") ? S.stock[d.src.slice(2)] : S.pieces[d.src]) : null; }
+function draftCalc(o, x, d, isG){
+  const c = num(d.l), okLen = c>=o.l-0.001 && c<=x.l+0.001, rest = x.l-c;
+  const msg = !okLen ? "" : isG ? (rest<=0.05 ? "Usi tutta la bobina: non avanza niente." : `Da una bobina intera di ${posLabel(x.loc)}: avanza un residuo di ${f(x.w)} × ${f(rest)} m. Quando tagli, attaccagli un'etichetta nuova e inquadrala.`)
+    : (rest<=0.05 ? `Usi tutto il residuo: l'etichetta ${x.code} parte con l'ordine.` : `Sul tubo resta ${f(x.w)} × ${f(rest)} m con la stessa etichetta ${x.code}.`);
+  return `<div class="err">${okLen ? "" : (c>x.l ? `È lungo solo ${f(x.l)} m` : `Ne servono almeno ${f(o.l)} m`)}</div>${msg?`<div class="calc">${esc(msg)}</div>`:""}
+    <div style="margin-top:12px"><button class="primary" data-act="commit" ${okLen&&!S.busy?"":"disabled"}>Registra impegno</button></div>`;
+}
+function materialHtml(o){
+  const pk = o.pick, link = (h,t) => `<a class="code" href="#${esc(h)}" style="color:var(--accent)">${esc(t)}</a>`;
+  if (isStockPick(pk)) {
+    const g = S.stock[pk.src], pend = pk.pending ? S.pending[pk.pending] : null, lab = pk.pending && !pend ? pieces().find(x=>x.fromPending===pk.pending) : null;
+    return `<h3>Materiale</h3><div class="cand"><div>Una bobina intera da ${link("g-"+pk.src, posLabel(pk.loc || (g&&g.loc)))} · ne parte ${f(pk.w||o.w)} × ${f(pk.l)} m<div class="meta">${esc(o.product)} · senza etichetta</div></div></div>
+      ${pend ? `<div class="cand"><div>Il residuo ${dims(pend)} aspetta l'etichetta<div class="meta">${esc(posLabel(pend.loc))}</div></div><a class="btn" href="#p-${esc(pend.id)}">Apri</a></div>` : ""}
+      ${lab ? `<div class="cand"><div>Il residuo è diventato ${link(lab.code, lab.code)} · ${dims(lab)}<div class="meta">${esc(posLabel(lab.loc))}</div></div>${pill(lab)}</div>` : ""}`;
+  }
+  const src = S.pieces[pk.src]; if (!src) return "";
+  return `<h3>Materiale</h3>` + (pk.whole ? `<div class="cand"><div>Parte tutto il residuo ${link(src.code, src.code)} · ${dims(src)}<div class="meta">${esc(posLabel(src.loc))}</div></div>${pill(src)}</div>`
+    : `<div class="cand"><div>Taglio ${f(src.w)} × ${f(pk.l)} m da ${link(src.code, src.code)}<div class="meta">sul tubo resta ${dims(src)}, stessa etichetta · ${esc(posLabel(src.loc))}</div></div>${pill(src)}</div>`);
+}
 function viewShipping(){
   const orders = Object.values(S.orders).sort((a,b)=>String(a.num).localeCompare(String(b.num)));
   if (!orders.length) return `<div class="panel empty-state">Nessun ordine di prova.</div>`;
@@ -397,76 +589,93 @@ function viewShipping(){
   let right = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h2 style="margin:0">#${esc(o.num)} · ${esc(o.client)}</h2><span class="chip ${stateCls[o.status]||""}">${esc(stateTxt[o.status]||o.status)}</span></div>
     <div class="sub">${esc(o.city)} · serve <b>${esc(o.product)} ${dims(o)}</b></div>`;
   if (o.status==="da-preparare") {
-    const draft = S.ui.draft[o.num];
-    const cands = active().filter(p=>p.state==="disponibile" && p.product===o.product && p.w>=o.w-0.001 && p.l>=o.l-0.001).sort((a,b)=>(a.l-o.l)-(b.l-o.l));
-    if (draft && S.pieces[draft.src]) {
-      const p = S.pieces[draft.src];
-      right += `<h3>Pezzo scelto</h3><div class="cand"><div><span class="code">${esc(p.code)}</span> · ${dims(p)}<div class="meta">${esc(kindLabel(p.kind))} · ${esc(posLabel(p.loc))}</div></div><button data-act="draft-clear">Cambia</button></div>
-        <label class="f" style="margin-top:8px">Metri da tagliare<input id="draft-l" inputmode="decimal" data-draft="l" value="${esc(draft.l)}"></label>
-        <div id="draft-calc">${draftCalc(o, p, draft)}</div>`;
+    const d = S.ui.draft[o.num], src = draftSrc(d), isG = !!d && d.src.startsWith("g:");
+    if (d && src) {
+      right += `<h3>Materiale scelto</h3><div class="cand"><div>${isG ? `Bobina intera · <span class="code">${esc(posLabel(src.loc))}</span>` : `<span class="code">${esc(src.code)}</span>`} · ${dims(src)}<div class="meta">${isG ? `${src.qty} in campata · senza etichetta` : `residuo · ${esc(posLabel(src.loc))}`}</div></div><button data-act="draft-clear">Cambia</button></div>
+        <label class="f" style="margin-top:8px">Metri da tagliare<input id="draft-l" inputmode="decimal" data-draft="l" value="${esc(d.l)}"></label>
+        <div id="draft-calc">${draftCalc(o, src, d, isG)}</div>`;
     } else {
-      right += `<h3>Pezzi che bastano, dal più adatto</h3><p class="small muted" style="margin:0 0 4px">In magazzino puoi anche inquadrare il QR del rotolo che hai davanti: la sua scheda ti propone «Usalo per #${esc(o.num)}».</p>
-        ${cands.length ? cands.map(p=>`<div class="cand"><div><span class="code">${esc(p.code)}</span> · ${dims(p)}<div class="meta">${esc(kindLabel(p.kind))} · ${esc(posLabel(p.loc))} · ${p.l-o.l<0.05?"misura esatta":"avanza "+f(p.l-o.l)+" m"}</div></div><button data-act="draft" data-v="${esc(p.code)}">Usa questo</button></div>`).join("") : `<p class="small muted">Nessun pezzo disponibile basta per questo ordine.</p>`}`;
+      const res = activePieces().filter(p=>p.state==="disponibile" && fitsOrder(p,o)).sort((a,b)=>a.l-b.l);
+      const gs = groups().filter(x=>fitsOrder(x,o)).sort((a,b)=>a.loc.localeCompare(b.loc));
+      const left = x => x.l-o.l<0.05 ? "misura esatta" : "avanza "+f(x.l-o.l)+" m";
+      right += `<h3>Residui che bastano · ${res.length}</h3><p class="small muted" style="margin:0 0 4px">Prima i residui: così non tagli una bobina nuova. In magazzino puoi anche inquadrare il residuo che hai davanti.</p>
+        ${res.map(p=>`<div class="cand"><div><span class="code">${esc(p.code)}</span> · ${dims(p)}<div class="meta">${esc(posLabel(p.loc))} · ${left(p)}</div></div><button data-act="draft" data-v="${esc(p.code)}">Usa questo</button></div>`).join("") || none("Nessun residuo basta.")}
+        <h3>Bobine intere · ${gs.reduce((s,x)=>s+x.qty,0)}</h3>
+        ${gs.map(x=>`<div class="cand"><div><span class="code">${esc(posLabel(x.loc))}</span> · ${dims(x)}<div class="meta">${x.qty} in campata · ${left(x)}</div></div><button data-act="draft" data-v="g:${esc(x.key)}">Usa una bobina</button></div>`).join("") || none("Nessuna bobina intera di questo modello.")}`;
     }
   } else if (o.pick) {
-    const src = S.pieces[o.pick.src], cut = S.pieces[o.pick.cut];
-    right += `<h3>Materiale</h3>
-      ${cut?`<div class="cand"><div>Parte: <a class="code" href="#${esc(cut.code)}" style="color:var(--accent)">${esc(cut.code)}</a> · ${dims(cut)}<div class="meta">${esc(kindLabel(cut.kind))} · ${esc(posLabel(cut.loc))}</div></div>${pill(cut)}</div>`:""}
-      ${src && !o.pick.whole?`<div class="cand"><div>Resta sul tubo: <a class="code" href="#${esc(src.code)}" style="color:var(--accent)">${esc(src.code)}</a> · ${dims(src)}<div class="meta">stessa etichetta · ${esc(posLabel(src.loc))}</div></div>${pill(src)}</div>`:""}
-      ${o.status==="impegnato"?`<div class="row" style="margin-top:12px"><button class="primary" data-act="ship" ${S.busy?"disabled":""}>Scarica merce: spedito</button><button data-act="release" ${S.busy?"disabled":""}>Libera impegno</button></div>`:`<p class="small muted">Ordine spedito: il taglio è uscito dal magazzino.</p>`}`;
+    right += materialHtml(o) + (o.status==="impegnato" ? `<div class="row" style="margin-top:12px"><button class="primary" data-act="ship" ${S.busy?"disabled":""}>Scarica merce: spedito</button><button data-act="release" ${S.busy?"disabled":""}>Libera impegno</button></div>` : none("Ordine spedito: il materiale è uscito dal magazzino."));
   }
-  return `${countBanner()}<div class="note">Il flusso di oggi non cambia: scegli il pezzo e registri l'impegno. In più vedi codice e posizione, e il residuo tiene l'etichetta del rotolo.</div>
+  return `${countBanner()}<div class="note">Il flusso di oggi non cambia: scegli il materiale e registri l'impegno. Prima ti propone i residui; se tagli una bobina intera, il residuo che avanza aspetta la sua etichetta.</div>
     <div class="grid2"><section class="panel"><h2>Ordini</h2>${orders.map(x=>`<button class="order ${x.num===o.num?"sel":""}" data-act="sel-order" data-v="${esc(x.num)}">#${esc(x.num)} · ${esc(x.client)}<small>${esc(x.product)} ${dims(x)} · ${esc(stateTxt[x.status]||x.status)}</small></button>`).join("")}</section>
     <section class="panel">${right}</section></div>`;
 }
 
-function draftCalc(o, p, draft){
-  const c = num(draft.l), okLen = c>=o.l-0.001 && c<=p.l+0.001, rest = p.l - c;
-  return `<div class="err">${okLen?"":(c>p.l?`Il pezzo è lungo solo ${f(p.l)} m`:`Ne servono almeno ${f(o.l)} m`)}</div>
-    ${okLen?`<div class="calc">${rest<=0.05?`Usi tutto il pezzo: l'etichetta ${esc(p.code)} parte con l'ordine`:`Sul tubo resta ${f(p.w)} × ${f(rest)} m con la stessa etichetta ${esc(p.code)}`}</div>`:""}
-    <div style="margin-top:12px"><button class="primary" data-act="commit" ${okLen&&!S.busy?"":"disabled"}>Registra impegno</button></div>`;
-}
-
+/* ---------- Conta ---------- */
 function viewCount(){
-  const exp = active().sort((a,b)=>String(a.loc).localeCompare(String(b.loc))||a.code.localeCompare(b.code));
   const c = S.count;
   if (!c.open) {
-    const last = c.lastResult ? `<p class="small muted">Ultima conta chiusa il ${day(c.closedAt)}: ${c.lastResult.seen} pezzi visti, ${c.lastResult.missing} non trovati.</p>` : "";
-    return `<section class="panel" style="max-width:640px"><h2>Inventario a scansione</h2>
-      <p>Invece di rifare tutto da zero: apri una conta, giri tra le scaffalature e inquadri le etichette col telefono. Ogni rotolo scansionato viene spuntato da solo.</p>
-      <p class="small muted">Per provarlo: avvia la conta qui, poi inquadra col telefono il QR di una campata (es. A1-1) e quello di qualche rotolo. Questa pagina si aggiorna mentre scansioni.</p>
+    const lr = c.lastResult;
+    const last = lr ? `<p class="small muted">Ultima conta chiusa il ${day(c.closedAt)}: ${lr.bays ?? "?"} campate, ${lr.groupsOk ?? 0} tipi di bobine giusti e ${lr.groupsFixed ?? 0} corretti, ${lr.seen ?? 0} residui visti, ${lr.missing ?? 0} non trovati.</p>` : "";
+    return `<section class="panel" style="max-width:680px"><h2>Conta veloce, campata per campata</h2>
+      <ol class="steps">
+        <li>Inquadri il <b>QR della campata</b>, sul montante ad altezza occhi: il telefono sa dove sei.</li>
+        <li><b>Bobine intere</b>: le conti a occhio e tocchi «Giusto», oppure scrivi il numero vero. Niente scansioni, anche se sono in alto.</li>
+        <li><b>Residui</b>: hanno l'etichetta, inquadri quelli che vedi.</li>
+      </ol>
+      <p class="small muted">Puoi fare solo alcune campate: quelle che non visiti restano come sono. Per provarlo: avvia la conta, poi col telefono inquadra il QR della campata A1-2 e il residuo R0103.</p>
       ${last}<button class="primary" data-act="count-start" ${S.busy?"disabled":""}>Avvia una conta</button></section>`;
   }
-  const seenMap = c.seen||{};
-  const seen = exp.filter(p=>seenMap[p.code]), missing = exp.filter(p=>!seenMap[p.code]);
-  const pct = exp.length ? Math.round(seen.length/exp.length*100) : 0;
-  const row = (p, extra="") => `<div class="cand"><div><a class="code" href="#${esc(p.code)}" style="color:inherit">${esc(p.code)}</a> · ${dims(p)}<div class="meta">${esc(p.product)} · ${esc(posLabel(p.loc))}</div></div>${extra}</div>`;
-  if (S.ui.closing) {
-    const moved = seen.filter(p=>{ const at=(c.seenPos||{})[p.code]; return at && at!==p.loc; });
-    return `<section class="panel" style="max-width:720px"><h2>Chiudi la conta</h2><p class="small muted">${seen.length} pezzi visti. Per quelli non trovati scegli cosa fare.</p>
-      ${moved.length?`<h3>Trovati in un'altra posizione (${moved.length})</h3><p class="small muted" style="margin:0">Alla chiusura la posizione si aggiorna con quella dove li hai scansionati.</p>${moved.map(p=>row(p, `<span class="small">→ ${esc(posLabel(c.seenPos[p.code]))}</span>`)).join("")}<h3>Non trovati (${missing.length})</h3>`:""}
-      ${missing.map(p=>{ const ch=S.ui.closeChoice[p.code]||"cercare"; return row(p, `<div class="chips">${[["cercare","Da cercare"],["uscito","È uscito"],["scartato","Scartato"]].map(([k,l])=>`<button class="${ch===k?"sel":""}" data-act="close-choice" data-c="${esc(p.code)}" data-v="${k}">${l}</button>`).join("")}</div>`); }).join("") || `<p class="small">Tutti i pezzi sono stati visti.</p>`}
-      <div class="row" style="margin-top:14px"><button class="primary" data-act="count-close" ${S.busy?"disabled":""}>Conferma e chiudi</button><button data-act="closing-cancel">Torna alla conta</button></div></section>`;
-  }
-  return `<section class="panel"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Conta in corso</h2><span class="small muted">iniziata il ${stamp(c.startedAt)}</span></div>
-      <div class="bar"><i style="width:${pct}%"></i></div><div class="small"><b>${seen.length} di ${exp.length}</b> pezzi visti${c.here?` · sei in ${esc(posLabel(c.here))}`:""}</div>
-      <div class="row" style="margin-top:10px"><label class="f">Sono a (o scansiona il QR della campata)<select data-act-change="here">${[`<option value="">Scegli…</option>`,...POS.map(x=>`<option value="${x.id}" ${x.id===c.here?"selected":""}>${esc(posLabel(x.id))}</option>`)].join("")}</select></label></div>
-    </section>
-    <div class="grid2" style="margin-top:16px">
-      <section class="panel"><h2>Non ancora visti (${missing.length})</h2>${missing.map(p=>row(p, `<button data-act="seen" data-v="${esc(p.code)}" title="Come se avessi scansionato l'etichetta">Visto</button>`)).join("") || `<p class="small">Tutti visti.</p>`}</section>
-      <section class="panel"><h2>Visti (${seen.length})</h2>${seen.map(p=>row(p, `<span class="small muted">${stamp(seenMap[p.code])}</span>`)).join("") || `<p class="small muted">Ancora nessuno: inquadra un'etichetta col telefono.</p>`}
-      <div style="margin-top:14px"><button class="primary" data-act="closing">Chiudi la conta</button></div></section>
-    </div>`;
+  if (S.ui.closing) return viewClosing();
+  const visited = c.visited||{}, okMap = c.stockOk||{}, seen = c.seen||{}, bays = countBays();
+  const nV = bays.filter(id=>visited[id]).length, pct = bays.length ? Math.round(nV/bays.length*100) : 0;
+  const gsAll = groups(), act = activePieces();
+  const cards = bays.map(id=>{
+    const gs = gsAll.filter(g=>g.loc===id), ps = act.filter(p=>p.loc===id), nR = gs.reduce((s,g)=>s+g.qty,0);
+    const done = visited[id] && gs.every(g=>okMap[g.key]) && ps.every(p=>seen[p.code]);
+    const st = done ? `<span class="chip st-disponibile">fatta</span>` : visited[id] ? `<span class="chip st-impegnato">iniziata</span>` : `<span class="chip">da fare</span>`;
+    return `<a class="bay ${done?"done":""}" href="#pos-${esc(id)}"><span style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span class="code">${esc(posLabel(id))}</span>${st}</span><span class="small muted">${pl(nR,"bobina","bobine")} · ${pl(ps.length,"residuo","residui")}</span></a>`;
+  }).join("");
+  return `<section class="panel"><div class="ph"><h2>Conta in corso</h2><span class="small muted">iniziata il ${stamp(c.startedAt)}</span></div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="small"><b>${nV} di ${bays.length}</b> campate visitate · ${gsAll.filter(g=>okMap[g.key]).length} di ${gsAll.length} tipi di bobine contati · ${act.filter(p=>seen[p.code]).length} di ${act.length} residui visti${c.here?` · sei in ${esc(posLabel(c.here))}`:""}</div>
+    <div class="row" style="margin-top:10px"><label class="f">Sono a (o inquadra il QR della campata)<select id="here-sel" data-act-change="here">${posOpts(c.here||"")}</select></label></div>
+    <div class="bays">${cards}</div>
+    <div style="margin-top:14px"><button class="primary" data-act="closing">Chiudi la conta</button></div></section>`;
+}
+function viewClosing(){
+  const c = S.count, visited = c.visited||{}, seen = c.seen||{}, at = c.seenPos||{}, okMap = c.stockOk||{};
+  const act = activePieces(), seenP = act.filter(p=>seen[p.code]);
+  const moved = seenP.filter(p=>at[p.code] && at[p.code]!==p.loc), missing = act.filter(p=>!seen[p.code] && visited[p.loc]);
+  const allG = Object.values(S.stock);
+  const fixed = allG.filter(g=>okMap[g.key] && okMap[g.key].qty!==g.qty), right = allG.filter(g=>okMap[g.key] && okMap[g.key].qty===g.qty);
+  const notCounted = groups().filter(g=>visited[g.loc] && !okMap[g.key]), unvisited = countBays().filter(id=>!visited[id]);
+  const row = (html, extra="") => `<div class="cand"><div>${html}</div>${extra}</div>`;
+  return `<section class="panel" style="max-width:760px"><h2>Chiudi la conta</h2>
+    <p class="small muted">Si aggiornano solo le campate che hai visitato (${Object.keys(visited).length}).</p>
+    <h3>Bobine intere</h3>
+    <p class="small">${right.length} ${right.length===1?"tipo giusto":"tipi giusti"}${fixed.length?`, ${fixed.length} da correggere:`:"."}</p>
+    ${fixed.map(g=>row(`${esc(g.product)} · ${dims(g)}<div class="meta">${esc(posLabel(g.loc))}</div>`, `<span><b>${g.qty} → ${okMap[g.key].qty}</b></span>`)).join("")}
+    ${notCounted.length ? `<p class="small muted">Non contate (restano come sono): ${notCounted.map(g=>`${esc(g.product)} in ${esc(posLabel(g.loc))}`).join(", ")}.</p>` : ""}
+    <h3>Residui</h3>
+    <p class="small">${pl(seenP.length,"visto","visti")}${moved.length?`, ${moved.length} in un'altra posizione (si aggiorna da sola):`:"."}</p>
+    ${moved.map(p=>row(`<span class="code">${esc(p.code)}</span> · ${dims(p)}<div class="meta">${esc(p.product)}</div>`, `<span class="small">${esc(posLabel(p.loc))} → ${esc(posLabel(at[p.code]))}</span>`)).join("")}
+    ${missing.length ? `<p class="small" style="margin-top:10px">Non trovati nelle campate visitate (${missing.length}): scegli cosa fare.</p>${missing.map(p=>{ const ch = S.ui.closeChoice[p.code]||"cercare"; return row(`<span class="code">${esc(p.code)}</span> · ${dims(p)}<div class="meta">${esc(p.product)} · ${esc(posLabel(p.loc))}</div>`, `<div class="chips">${[["cercare","Da cercare"],["uscito","È uscito"],["scartato","Scartato"]].map(([k,l])=>`<button class="${ch===k?"sel":""}" data-act="close-choice" data-c="${esc(p.code)}" data-v="${k}">${l}</button>`).join("")}</div>`); }).join("")}` : none("Nessun residuo mancante nelle campate visitate.")}
+    ${unvisited.length ? `<h3>Campate non visitate · ${unvisited.length}</h3>${none(`${unvisited.map(id=>esc(posLabel(id))).join(", ")}: restano come sono, le conti un'altra volta.`)}` : ""}
+    <div class="row" style="margin-top:14px"><button class="primary" data-act="count-close" ${S.busy?"disabled":""}>Conferma e chiudi</button><button data-act="closing-cancel">Torna alla conta</button></div></section>`;
 }
 
+/* ---------- Etichette ---------- */
+const labelStart = () => Math.min(21, Math.max(1, Math.round(num(S.ui.labelStart))||1));
+const newItem = code => ({hash:code, big:code, l1:"Etichetta residuo", l2:"Attaccala al tubo al primo taglio", foot:"Poi inquadrala"});
 function labelItems(){
   const set = S.ui.labelSet;
-  if (set==="posizioni") return POS.map(x=>({hash:"pos-"+x.id, big:/^[AB]\d/.test(x.id) ? x.id : (x.id==="terra"?"TERRA":"SPED"), l1:x.a, l2:x.b}));
-  const ps = active().filter(p=> set==="tutti" ? true : !p.labelPrinted).sort((a,b)=>a.product.localeCompare(b.product)||a.code.localeCompare(b.code));
-  return ps.map(p=>({hash:p.code, big:p.code, l1:p.product, l2: p.kind==="taglio" && p.order ? `Taglio per #${p.order}` : `Carico ${p.createdAt ? new Date(p.createdAt).toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit",year:"2-digit"}) : "—"}`, code:p.code}));
+  if (set==="campate") return SHELF.map(x=>({hash:"pos-"+x.id, big:/^[AB]\d/.test(x.id) ? x.id : "TERRA", l1:x.a, l2:x.b, foot:"Inquadra: cosa c'è qui"}));
+  if (set==="ristampa") return activePieces().sort((a,b)=>a.code.localeCompare(b.code)).map(p=>({hash:p.code, big:p.code, l1:p.product, l2:"Residuo · ristampa", foot:"Scansiona: formato e storico"}));
+  const n = Math.max(0, (Number(S.ui.sheets)||1)*21 - (labelStart()-1)), first = nextFree();
+  return Array.from({length:n}, (_,i)=>newItem(codeOf(first+i)));
 }
-const labelStart = () => Math.min(21, Math.max(1, Math.round(num(S.ui.labelStart))||1));
-function labelCount(items){ const pages = Math.ceil((items.length + labelStart() - 1)/21) || 1; return `${items.length} etichette · foglio A4 da 21 (63,5 × 38,1 mm) · ${pages} ${pages===1?"foglio":"fogli"}`; }
+function labelCount(items){ const pages = Math.ceil((items.length + labelStart() - 1)/21) || 1; return `${items.length} etichette${items.length && S.ui.labelSet==="nuovi" ? ` (${esc(items[0].big)}–${esc(items[items.length-1].big)})` : ""} · foglio A4 da 21 (63,5 × 38,1 mm) · ${pages} ${pages===1?"foglio":"fogli"}`; }
 function labelSheet(items){
   const start = labelStart(), cells = []; for (let i=1;i<start;i++) cells.push(`<div class="lab empty"></div>`);
   items.slice(0, 22-start).forEach(it=>cells.push(`<div class="lab">${qrSvg(qrUrl(it.hash))}<div class="t"><b>${esc(it.big)}</b><span>${esc(it.l1)}</span><span>${esc(it.l2)}</span></div></div>`));
@@ -474,173 +683,266 @@ function labelSheet(items){
   return cells.join("");
 }
 function viewLabels(){
-  const items = labelItems();
+  const set = S.ui.labelSet, items = labelItems(), sheets = Number(S.ui.sheets)||1;
+  const info = set==="nuovi" ? `<p class="small muted">Codici <b>vuoti</b>: non sono legati a nessun pezzo finché non li attacchi a un residuo e li inquadri. Tieni un foglio vicino alla taglierina. Il portale non ristampa mai lo stesso codice${nextFree()>FIRST_NEW ? ` (già stampati fino a ${codeOf(nextFree()-1)})` : ""}.</p>
+      <div class="small muted">Quanti fogli</div><div class="chips" style="margin-bottom:8px">${[1,2,3].map(n=>`<button class="${sheets===n?"sel":""}" data-act="sheets" data-v="${n}">${n} ${n===1?"foglio":"fogli"} · ${n*21}</button>`).join("")}</div>`
+    : set==="campate" ? `<p class="small muted">Si stampano una volta sola. Attaccale ai montanti <b>ad altezza occhi</b>: la campata si inquadra da terra anche se le bobine sono in alto.</p>`
+    : `<p class="small muted">Solo se un'etichetta si è rovinata: il codice e il QR restano gli stessi.</p>`;
   return `<div class="grid2">
-    <section class="panel"><h2>Etichette da stampare</h2>
-      <div class="chips">${[["stampare","Da stampare"],["tutti","Tutti i pezzi"],["posizioni","Campate"]].map(([k,l])=>`<button class="${S.ui.labelSet===k?"sel":""}" data-act="label-set" data-v="${k}">${l}</button>`).join("")}</div>
+    <section class="panel"><h2>Etichette</h2>
+      <div class="chips" style="margin-bottom:8px">${[["nuovi","Codici nuovi"],["campate","Campate"],["ristampa","Ristampa"]].map(([k,l])=>`<button class="${set===k?"sel":""}" data-act="label-set" data-v="${k}">${l}</button>`).join("")}</div>
+      ${info}
       <p class="small muted" id="label-count">${labelCount(items)}</p>
       <label class="f">Parti dall'etichetta n. (per i fogli già iniziati)<input id="label-start" inputmode="numeric" data-label-start value="${esc(S.ui.labelStart)}"></label>
-      <div class="row" style="margin-top:12px"><button class="primary" data-act="pdf" ${items.length?"":"disabled"}>Scarica il PDF</button>${S.ui.labelSet!=="posizioni"?`<button data-act="mark-printed" ${items.length&&!S.busy?"":"disabled"}>Segna come stampate</button>`:""}</div>
+      <div class="row" style="margin-top:12px"><button class="primary" data-act="pdf" ${items.length&&!S.busy?"":"disabled"}>Scarica il PDF</button></div>
       <p class="small muted">Stampa dalla Brother con «Dimensioni effettive» (100%), tipo carta «Etichette». La prima volta prova su un foglio normale e appoggialo sopra le etichette per controllare che i QR cadano dentro.</p>
-      <p class="small muted">Sull'etichetta non c'è il formato, perché cambia a ogni taglio: si legge scansionando.</p>
     </section>
     <section><div class="sheet" id="label-sheet">${labelSheet(items)}</div><p class="small muted">Anteprima del primo foglio.</p></section></div>`;
 }
-
-/* ---------- PDF ---------- */
 function buildPdf(items, start){
-  const { jsPDF } = window.jspdf; const doc = new jsPDF({unit:"mm", format:"a4"});
+  const { jsPDF } = window.jspdf; const pdf = new jsPDF({unit:"mm", format:"a4"});
   let slot = start-1;
   items.forEach(it=>{
-    if (slot>=21){ doc.addPage(); slot=0; }
+    if (slot>=21){ pdf.addPage(); slot=0; }
     const col=slot%3, row=Math.floor(slot/3), x=7.21+col*66.04, y=15.15+row*38.1;
     const q = qrMatrix(qrUrl(it.hash)); const n=q.getModuleCount(); const size=28, ox=x+3.5, oy=y+(38.1-size)/2, m=size/n;
-    doc.setFillColor(0,0,0);
-    for (let r=0;r<n;r++) for (let c=0;c<n;c++) if (q.isDark(r,c)) doc.rect(ox+c*m, oy+r*m, m+0.02, m+0.02, "F");
+    pdf.setFillColor(0,0,0);
+    for (let r=0;r<n;r++) for (let c=0;c<n;c++) if (q.isDark(r,c)) pdf.rect(ox+c*m, oy+r*m, m+0.02, m+0.02, "F");
     const tx = x+35;
-    doc.setTextColor(0); doc.setFont("courier","bold"); doc.setFontSize(it.big.length>5?14:18); doc.text(it.big, tx, y+12);
-    doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.text(doc.splitTextToSize(it.l1, 26), tx, y+19);
-    doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(70); doc.text(doc.splitTextToSize(it.l2, 26), tx, y+27);
-    doc.text("Scansiona: formato e storico", tx, y+34, {maxWidth:26});
+    pdf.setTextColor(0); pdf.setFont("courier","bold"); pdf.setFontSize(it.big.length>5?14:18); pdf.text(it.big, tx, y+12);
+    pdf.setFont("helvetica","bold"); pdf.setFontSize(9); pdf.text(pdf.splitTextToSize(it.l1, 26), tx, y+19);
+    pdf.setFont("helvetica","normal"); pdf.setFontSize(7); pdf.setTextColor(70); pdf.text(pdf.splitTextToSize(it.l2, 26), tx, y+27);
+    pdf.text(it.foot || "", tx, y+34, {maxWidth:26});
     slot++;
   });
-  return doc.output("arraybuffer");
+  return pdf.output("arraybuffer");
 }
+function downloadPdf(data, filename){ const url = URL.createObjectURL(new Blob([data], {type:"application/pdf"})); const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 60000); }
 
-/* ---------- actions ---------- */
+/* ---------- conta: scansioni ---------- */
 async function markSeenIfCounting(code){
   const p = S.pieces[code];
-  if (!S.db || S.readOnly || !p || !S.count.open || !ACTIVE.includes(p.state) || (S.count.seen||{})[code] || S.marked.has(code)) return;
+  if (!S.db || !p || !S.count.open || !ACTIVE.includes(p.state) || (S.count.seen||{})[code] || S.marked.has(code)) return;
   S.marked.add(code);
-  try { await S.db.doc("meta/count").update({seen:{[code]:Date.now()}, seenPos:{[code]:S.count.here||""}}); if (p.missing) await upd(code,{missing:false, history:hist(p,`Ritrovato durante la conta in ${posLabel(S.count.here||p.loc)}`)}); } catch(e){ S.marked.delete(code); }
+  const here = S.count.here||"";
+  try { await doc("meta/count").update({seen:{[code]:Date.now()}, seenPos:{[code]:here}}); if (p.missing) await doc("pieces/"+code).update({missing:false, history:hist(p,`Ritrovato durante la conta in ${posLabel(here||p.loc)}`)}); } catch(e){ S.marked.delete(code); }
 }
 function setHereIfCounting(id){
-  if (!S.db || S.readOnly || !S.count.open || S.count.here===id || S.hereSet===id) return;
+  if (!S.db || !S.count.open || (S.count.here===id && (S.count.visited||{})[id]) || S.hereSet===id) return;
   S.hereSet = id;
-  S.db.doc("meta/count").update({here:id}).then(()=>toast(`Sei in ${posLabel(id)}: ora scansiona i rotoli.`)).catch(()=>{ S.hereSet=""; });
+  doc("meta/count").update({here:id, visited:{[id]:Date.now()}}).then(()=>toast(`Sei in ${esc(posLabel(id))}: conta le bobine e inquadra i residui.`)).catch(()=>{ S.hereSet=""; });
 }
-function afterData(){ const r=route(); if (/^R\d{3,5}$/.test(r)) markSeenIfCounting(r); const m=/^pos-(.+)$/.exec(r); if (m && POS.some(x=>x.id===m[1])) setHereIfCounting(m[1]); }
+function afterData(){ const r = route(); if (isCode(r)) markSeenIfCounting(r); const m = /^pos-(.+)$/.exec(r); if (m && SHELF.some(x=>x.id===m[1])) setHereIfCounting(m[1]); }
 
+/* ---------- azioni ---------- */
 document.addEventListener("click", ev => {
-  const b = ev.target.closest("[data-act]"); if (!b || b.tagName==="SELECT") return;
-  const act = b.dataset.act, v = b.dataset.v, code = route(), p = S.pieces[code];
-  const needWrite = !["filter","panel","cut-mode","cut-reason","cut-keep","scrap-reason","scrap-ask","sel-order","draft","draft-clear","label-set","closing","closing-cancel","close-choice","pdf","use-for-order","open-order"].includes(act);
-  if (needWrite && (!S.db || S.readOnly)) { toast("Questa vista è in sola lettura."); return; }
+  const b = ev.target.closest("[data-act]"); if (!b || b.tagName==="SELECT" || b.tagName==="INPUT") return;
+  const act = b.dataset.act, v = b.dataset.v, r = route();
+  const p = S.pieces[r], g = r.startsWith("g-") ? S.stock[r.slice(2)] : null, pe = r.startsWith("p-") ? S.pending[r.slice(2)] : null;
+  if (!S.db) return;
+  const now = Date.now(), d = day(now);
   if (act==="filter") { S.ui.filter=v; render(); }
-  else if (act==="panel") { S.ui.panel = (S.ui.panel===v && S.ui.panelFor===code) ? "" : v; S.ui.panelFor=code; S.ui.cut={mode:"tutta",reason:"Campione",keep:"esce"}; S.ui.fixW=undefined; S.ui.fixL=undefined; S.ui.fixWhy=""; S.ui.fixErr=""; S.ui.scrapConfirm=false; S.ui.focus = v==="cut"?"cut-value":v==="fix"?"fix-l":""; render(); }
+  else if (act==="panel") { S.ui.panel = (S.ui.panel===v && S.ui.panelFor===r) ? "" : v; S.ui.panelFor=r; S.ui.cut=freshCut(); S.ui.fix={}; S.ui.move={n:"1"}; S.ui.scrapConfirm=false; S.ui.focus = {cut:"cut-value", gcut:"cut-value", fix:"fix-l", gfix:"gfix-n", gmove:"gmove-n"}[v]||""; render(); }
   else if (act==="cut-mode") { S.ui.cut.mode=v; S.ui.focus = v==="tutta"?"cut-value":"cut-sw"; render(); }
   else if (act==="cut-reason") { S.ui.cut.reason=v; render(); }
   else if (act==="cut-keep") { S.ui.cut.keep=v; render(); }
-  else if (act==="cut-save") run(async()=>{
-    const c=S.ui.cut; let cut, rest;
-    if (c.mode==="tutta") { const m=num(c.value); if (!(m>0) || m>p.l+0.001) { S.ui.cut.value = c.value||""; toast(m>p.l?`Il pezzo è lungo solo ${f(p.l)} m`:"Scrivi i metri tagliati"); return; } cut={w:p.w,l:m}; rest={w:p.w,l:Math.max(0,p.l-m)}; }
+  else if (act==="cut-save" && p) run(async()=>{
+    const c = S.ui.cut; let cut, rest;
+    if (c.mode==="tutta") { const m=num(c.value); if (!(m>0) || m>p.l+0.001) { toast(m>p.l?`Il pezzo è lungo solo ${f(p.l)} m`:"Scrivi i metri tagliati"); return; } cut={w:p.w,l:m}; rest={w:p.w,l:Math.max(0,p.l-m)}; }
     else { const sw=num(c.sw); if (!(sw>0) || sw>=p.w-0.001) { toast(`La striscia deve essere più stretta di ${f(p.w)} m`); return; } cut={w:sw,l:p.l}; rest={w:p.w-sw,l:p.l}; }
-    const finished = rest.l<=0.05 || rest.w<=0.05; let newCode="";
-    if (c.keep==="resta") { newCode = await nextCode(); const now=Date.now(); await S.db.doc("pieces/"+newCode).set({code:newCode, product:p.product, kind:"residuo", state:"disponibile", w:cut.w, l:cut.l, loc:p.loc, order:"", createdAt:now, lastSeen:null, labelPrinted:false, missing:false, history:[{at:now, text:`Ricavato da ${p.code} (${c.reason.toLowerCase()}): ${dims(cut)}`, by:S.me||null}]}); }
-    const text = `Taglio ${dims(cut)} (${c.reason.toLowerCase()}): ${newCode?`il pezzo tagliato diventa ${newCode}`:"il pezzo tagliato esce dal magazzino"}. ${finished?"Rotolo finito.":`Sul tubo resta ${dims(rest)}.`}`;
-    await upd(p.code, {w:rest.w, l:rest.l, kind:p.kind==="intero"?"residuo":p.kind, state:finished?"uscito":p.state, history:hist(p,text)});
-    S.ui.panel=""; toast(newCode?`Taglio registrato. Nuovo pezzo <b>${newCode}</b>: <a href="#etichette">stampa la sua etichetta</a>`:"Taglio registrato.");
+    const finished = rest.l<=0.05 || rest.w<=0.05, why = c.reason.toLowerCase(); let pid = "";
+    if (c.keep==="resta") pid = await makePending({product:p.product, w:cut.w, l:cut.l, loc:p.loc}, `Tagliato da ${p.code} (${why}): ${dims(cut)}, rimasto in magazzino`);
+    await doc("pieces/"+p.code).update({w:rest.w, l:rest.l, state:finished?"uscito":p.state, history:hist(p, `Taglio ${dims(cut)} (${why}): ${pid?"il pezzo tagliato resta in magazzino, da etichettare":"il pezzo tagliato esce dal magazzino"}. ${finished?"Residuo finito: togli l'etichetta.":`Sul tubo resta ${dims(rest)}, stessa etichetta.`}`)});
+    S.ui.panel=""; toast(pid ? `Taglio registrato. Il pezzo tagliato aspetta un'etichetta nuova: <a href="#p-${pid}">aprilo</a>` : "Taglio registrato.", 6500);
   });
-  else if (act==="fix-save") run(async()=>{
-    const w=num(S.ui.fixW ?? p.w), l=num(S.ui.fixL ?? p.l);
-    if (!(w>0) || !(l>0)) { S.ui.fixErr="Larghezza e lunghezza devono essere maggiori di zero"; return; }
-    if (Math.abs(w-p.w)<0.001 && Math.abs(l-p.l)<0.001) { S.ui.fixErr="La misura è la stessa di prima"; return; }
-    await upd(p.code, {w, l, history:hist(p, `Misura corretta: ${dims(p)} → ${f(w)} × ${f(l)} m${S.ui.fixWhy?` (${S.ui.fixWhy})`:""}`)});
+  else if (act==="gcut-save" && g) run(async()=>{
+    const c = S.ui.cut, m = num(c.value);
+    if (!(m>0) || m>g.l+0.001) { toast(m>g.l?`Una bobina è lunga ${f(g.l)} m`:"Scrivi i metri tagliati"); return; }
+    const rest = g.l-m, why = c.reason.toLowerCase();
+    await doc("stock/"+g.key).update({qty:g.qty-1, history:hist(g, `Tagliata una bobina: ${f(g.w)} × ${f(m)} m (${why})${rest>0.05?`, resta un residuo di ${f(g.w)} × ${f(rest)} m da etichettare`:""}. Restano ${g.qty-1}`)});
+    let pid = "";
+    if (rest>0.05) pid = await makePending({product:g.product, w:g.w, l:rest, loc:g.loc}, `Residuo del taglio ${f(g.w)} × ${f(m)} m (${why}) da una bobina intera di ${posLabel(g.loc)}`);
+    if (c.keep==="resta") await makePending({product:g.product, w:g.w, l:m, loc:g.loc}, `Pezzo tagliato ${f(g.w)} × ${f(m)} m (${why}) da una bobina intera, rimasto in magazzino`);
+    S.ui.panel=""; toast(pid ? `Taglio registrato. <b>Attacca un'etichetta nuova</b> al residuo e inquadrala. <a href="#p-${pid}">Apri il residuo</a>` : "Taglio registrato.", 7000);
+  });
+  else if (act==="fix-save" && p) run(async()=>{
+    const w = num(S.ui.fix.w ?? p.w), l = num(S.ui.fix.l ?? p.l);
+    if (!(w>0) || !(l>0)) { S.ui.fix.err="Larghezza e lunghezza devono essere maggiori di zero"; return; }
+    if (Math.abs(w-p.w)<0.001 && Math.abs(l-p.l)<0.001) { S.ui.fix.err="La misura è la stessa di prima"; return; }
+    await doc("pieces/"+p.code).update({w, l, history:hist(p, `Misura corretta: ${dims(p)} → ${f(w)} × ${f(l)} m${S.ui.fix.why?` (${S.ui.fix.why})`:""}`)});
     S.ui.panel=""; toast("Misura corretta.");
   });
-  else if (act==="move") run(async()=>{ if (v===p.loc) { S.ui.panel=""; return; } await upd(p.code,{loc:v, history:hist(p,`Spostato da ${posLabel(p.loc)} a ${posLabel(v)}`)}); S.ui.panel=""; toast(`Spostato in ${esc(posLabel(v))}.`); });
-  else if (act==="move-here") run(async()=>{ const to=S.count.here; await upd(p.code,{loc:to, history:hist(p,`Trovato in ${posLabel(to)} durante la conta (era in ${posLabel(p.loc)})`)}); toast("Posizione aggiornata."); });
+  else if (act==="gfix-save" && g) run(async()=>{
+    const n = int(S.ui.fix.n ?? g.qty);
+    if (!(n>=0) || n>999) { S.ui.fix.err="Scrivi un numero da 0 in su"; return; }
+    if (n===g.qty) { S.ui.fix.err="È lo stesso numero di prima"; return; }
+    await doc("stock/"+g.key).update({qty:n, history:hist(g, `Numero corretto: ${g.qty} → ${n}${S.ui.fix.why?` (${S.ui.fix.why})`:""}`)});
+    S.ui.panel=""; toast("Numero corretto.");
+  });
+  else if (act==="move" && p) run(async()=>{ if (v===p.loc) { S.ui.panel=""; return; } await doc("pieces/"+p.code).update({loc:v, history:hist(p,`Spostato da ${posLabel(p.loc)} a ${posLabel(v)}`)}); S.ui.panel=""; toast(`Spostato in ${esc(posLabel(v))}.`); });
+  else if (act==="pmove" && pe) run(async()=>{ if (v===pe.loc) { S.ui.panel=""; return; } await doc("pending/"+pe.id).update({loc:v, history:hist(pe,`Spostato da ${posLabel(pe.loc)} a ${posLabel(v)}`)}); S.ui.panel=""; toast(`Spostato in ${esc(posLabel(v))}.`); });
+  else if (act==="gmove" && g) run(async()=>{
+    if (v===g.loc) { S.ui.panel=""; return; }
+    const n = int(S.ui.move.n); if (!(n>=1) || n>g.qty) { toast(`Scrivi quante bobine sposti (da 1 a ${g.qty})`); return; }
+    await doc("stock/"+g.key).update({qty:g.qty-n, history:hist(g, `${n===1?"Spostata 1 bobina":`Spostate ${n} bobine`} in ${posLabel(v)}. Restano ${g.qty-n}`)});
+    const k2 = await addStock({product:g.product, w:g.w, l:g.l, loc:v}, n, `${n===1?"Arrivata 1 bobina":`Arrivate ${n} bobine`} da ${posLabel(g.loc)}`);
+    S.ui.panel=""; toast(`${n===1?"Spostata":"Spostate"} in ${esc(posLabel(v))}.`); if (n===g.qty) go("g-"+k2);
+  });
+  else if (act==="move-here" && p) run(async()=>{ const to = S.count.here; await doc("pieces/"+p.code).update({loc:to, history:hist(p,`Trovato in ${posLabel(to)} durante la conta (era in ${posLabel(p.loc)})`)}); toast("Posizione aggiornata."); });
   else if (act==="scrap-reason") { S.ui.scrapReason=v; S.ui.scrapConfirm=false; render(); }
   else if (act==="scrap-ask") { S.ui.scrapConfirm=true; render(); }
-  else if (act==="scrap-save") run(async()=>{ await upd(p.code,{state:"scartato", history:hist(p,`Scartato: ${S.ui.scrapReason.toLowerCase()} (${dims(p)})`)}); S.ui.panel=""; S.ui.scrapConfirm=false; toast("Pezzo scartato."); });
-  else if (act==="use-for-order") { S.ui.selOrder=b.dataset.o; S.ui.draft[b.dataset.o]={src:code, l:f(S.orders[b.dataset.o].l)}; go("spedizioni"); }
+  else if (act==="scrap-save" && p) run(async()=>{ await doc("pieces/"+p.code).update({state:"scartato", history:hist(p,`Scartato: ${S.ui.scrapReason.toLowerCase()} (${dims(p)})`)}); S.ui.panel=""; S.ui.scrapConfirm=false; toast("Residuo scartato."); });
+  else if (act==="pscrap-save" && pe) run(async()=>{ await doc("pending/"+pe.id).delete(); S.ui.panel=""; S.ui.scrapConfirm=false; toast("Residuo scartato."); go("inventario"); });
+  else if (act==="link" && pe) run(async()=>{
+    const code = String(S.ui.link[pe.id] ?? suggestCode()).trim().toUpperCase().replace(/\s+/g,"");
+    if (!/^R\d{4}$/.test(code)) { toast("Il codice è fatto così: R e quattro cifre, per esempio R0117."); return; }
+    if (S.pieces[code]) { toast(`${esc(code)} è già attaccata a un altro residuo.`); return; }
+    await attachLabel(code, pe, `Etichetta ${code} attaccata`); delete S.ui.link[pe.id]; toast(`Fatto: il residuo ora è <b>${esc(code)}</b>.`); go(code);
+  });
+  else if (act==="attach" && isCode(r)) run(async()=>{ const src = S.pending[v]; if (!src) { toast("Questo residuo ha già un'etichetta."); return; } if (S.pieces[r]) return; await attachLabel(r, src, `Etichetta ${r} attaccata`); toast(`Fatto: il residuo ora è <b>${esc(r)}</b>.`); });
+  else if (act==="attach-other" && isCode(r)) run(async()=>{
+    const o = S.ui.other, w = num(o.w ?? "2"), l = num(o.l), loc = o.loc || (S.count.open ? S.count.here : "");
+    if (!o.product || !(w>0) || !(l>0) || !loc) { S.ui.otherErr = "Scegli modello, misura e dove si trova."; return; }
+    if (S.pieces[r]) return;
+    await attachLabel(r, {product:o.product, w, l, loc}, `Residuo già in magazzino (biglietto scritto a mano): registrato con l'etichetta ${r}`); S.ui.other={}; S.ui.otherErr=""; toast(`Fatto: il residuo ora è <b>${esc(r)}</b>.`);
+  });
+  else if (act==="use-for-order") { const on = b.dataset.o; S.ui.selOrder=on; S.ui.draft[on]={src:b.dataset.src, l:f(S.orders[on].l)}; go("spedizioni"); }
   else if (act==="open-order") { S.ui.selOrder=b.dataset.o; go("spedizioni"); }
   else if (act==="sel-order") { S.ui.selOrder=v; render(); }
   else if (act==="draft") { const o=S.orders[S.ui.selOrder]; S.ui.draft[o.num]={src:v, l:f(o.l)}; S.ui.focus="draft-l"; render(); }
   else if (act==="draft-clear") { delete S.ui.draft[S.ui.selOrder]; render(); }
   else if (act==="commit") run(async()=>{
-    const o=S.orders[S.ui.selOrder], d=S.ui.draft[o.num], src=S.pieces[d.src], c=num(d.l);
-    if (!src || src.state!=="disponibile") { toast("Il pezzo non è più disponibile."); return; }
-    const whole = c >= src.l-0.05; let pick;
-    if (whole) { await upd(src.code,{state:"impegnato", order:o.num, history:hist(src,`Impegnato intero per #${o.num} · ${o.client}`)}); pick={src:src.code, cut:src.code, l:src.l, whole:true}; }
-    else {
-      const code2 = await nextCode(), now=Date.now();
-      await S.db.doc("pieces/"+code2).set({code:code2, product:src.product, kind:"taglio", state:"impegnato", w:src.w, l:c, loc:"sped", order:o.num, createdAt:now, lastSeen:null, labelPrinted:false, missing:false, history:[{at:now, text:`Tagliato da ${src.code} per #${o.num} · ${o.client}`, by:S.me||null}]});
-      await upd(src.code,{l:src.l-c, kind:"residuo", history:hist(src,`Taglio ${f(src.w)} × ${f(c)} m per #${o.num} → nuovo pezzo ${code2}. Sul tubo resta ${f(src.w)} × ${f(src.l-c)} m, stessa etichetta`)});
-      pick={src:src.code, cut:code2, l:c, whole:false};
+    const o = S.orders[S.ui.selOrder], dr = S.ui.draft[o.num], c = num(dr.l), isG = dr.src.startsWith("g:"); let pick, msg;
+    if (isG) {
+      const gg = S.stock[dr.src.slice(2)]; if (!gg || gg.qty<1) { toast("In quella campata non ci sono più bobine."); return; }
+      const rest = gg.l-c, whole = rest<=0.05;
+      await doc("stock/"+gg.key).update({qty:gg.qty-1, history:hist(gg, `Una bobina per #${o.num} · ${o.client} (${f(gg.w)} × ${f(c)} m)${whole?"":`: resta un residuo di ${f(gg.w)} × ${f(rest)} m da etichettare`}. Restano ${gg.qty-1}`)});
+      const pid = whole ? "" : await makePending({product:gg.product, w:gg.w, l:rest, loc:gg.loc, order:o.num}, `Residuo del taglio ${f(gg.w)} × ${f(c)} m per #${o.num} · ${o.client}, da una bobina intera di ${posLabel(gg.loc)}`);
+      pick = {src:gg.key, kind:"stock", loc:gg.loc, w:gg.w, l:c, whole, pending:pid};
+      msg = whole ? "Impegno registrato." : `Impegno registrato. Quando tagli, <b>attacca un'etichetta nuova</b> al residuo di ${f(gg.w)} × ${f(rest)} m e inquadrala.`;
+    } else {
+      const src = S.pieces[dr.src]; if (!src || src.state!=="disponibile") { toast("Il residuo non è più disponibile."); return; }
+      const whole = c >= src.l-0.05;
+      if (whole) await doc("pieces/"+src.code).update({state:"impegnato", order:o.num, history:hist(src,`Impegnato tutto per #${o.num} · ${o.client}`)});
+      else await doc("pieces/"+src.code).update({l:src.l-c, history:hist(src,`Taglio ${f(src.w)} × ${f(c)} m per #${o.num} · ${o.client}. Sul tubo resta ${f(src.w)} × ${f(src.l-c)} m, stessa etichetta`)});
+      pick = {src:src.code, kind:"piece", l:c, whole};
+      msg = whole ? "Impegno registrato." : `Impegno registrato. Il residuo tiene l'etichetta <b>${esc(src.code)}</b>.`;
     }
-    await S.db.doc("orders/"+o.num).update({status:"impegnato", pick}); delete S.ui.draft[o.num];
-    toast(whole?"Impegno registrato.":`Impegno registrato. Il taglio è <b>${pick.cut}</b>, il residuo tiene l'etichetta <b>${pick.src}</b>.`);
+    await doc("orders/"+o.num).update({status:"impegnato", pick}); delete S.ui.draft[o.num]; toast(msg, 6500);
   });
-  else if (act==="ship") run(async()=>{ const o=S.orders[S.ui.selOrder]; const cut=S.pieces[o.pick.cut]; if (cut) await upd(cut.code,{state:"uscito", history:hist(cut,`Uscito con #${o.num} · ${o.client}`)}); await S.db.doc("orders/"+o.num).update({status:"spedito"}); toast("Merce scaricata: ordine spedito."); });
-  else if (act==="release") run(async()=>{ const o=S.orders[S.ui.selOrder], pk=o.pick, src=S.pieces[pk.src];
-    if (pk.whole) { if (src) await upd(src.code,{state:"disponibile", order:"", history:hist(src,`Impegno per #${o.num} liberato`)}); }
-    else { if (src) await upd(src.code,{l:src.l+pk.l, history:hist(src,`Impegno per #${o.num} liberato: il taglio torna sul rotolo, ${f(src.w)} × ${f(src.l+pk.l)} m`)}); await S.db.doc("pieces/"+pk.cut).delete(); }
-    await S.db.doc("orders/"+o.num).set({...o, status:"da-preparare", pick:null}); toast("Impegno liberato."); });
-  else if (act==="count-start") run(async()=>{ await S.db.doc("meta/count").set({open:true, startedAt:Date.now(), seen:{}, seenPos:{}, here:"", closedAt:S.count.closedAt||null, lastResult:S.count.lastResult||null}); S.marked.clear(); toast("Conta avviata: inquadra le etichette col telefono."); });
-  else if (act==="seen") run(async()=>{ await S.db.doc("meta/count").update({seen:{[v]:Date.now()}, seenPos:{[v]:S.count.here||""}}); });
-  else if (act==="here") run(async()=>{ await S.db.doc("meta/count").update({here:v}); toast(`Sei in ${esc(posLabel(v))}: ora scansiona i rotoli.`); });
-  else if (act==="closing") { S.ui.closing=true; S.ui.closeChoice={}; render(); }
+  else if (act==="ship") run(async()=>{
+    const o = S.orders[S.ui.selOrder], pk = o.pick;
+    if (pk && !isStockPick(pk)) { const src = S.pieces[pk.src]; if (src && pk.whole) await doc("pieces/"+src.code).update({state:"uscito", history:hist(src,`Uscito con #${o.num} · ${o.client}`)}); }
+    await doc("orders/"+o.num).update({status:"spedito"}); toast("Merce scaricata: ordine spedito.");
+  });
+  else if (act==="release") run(async()=>{
+    const o = S.orders[S.ui.selOrder], pk = o.pick;
+    if (isStockPick(pk)) {
+      const gg = S.stock[pk.src];
+      if (gg) await doc("stock/"+gg.key).update({qty:gg.qty+1, history:hist(gg,`Impegno per #${o.num} liberato: la bobina torna intera. Restano ${gg.qty+1}`)});
+      if (pk.pending) { if (S.pending[pk.pending]) await doc("pending/"+pk.pending).delete(); else { const lab = pieces().find(x=>x.fromPending===pk.pending && ACTIVE.includes(x.state)); if (lab) await doc("pieces/"+lab.code).update({state:"uscito", history:hist(lab,`Impegno per #${o.num} liberato: torna una bobina intera, togli l'etichetta`)}); } }
+    } else if (pk) {
+      const src = S.pieces[pk.src];
+      if (src && pk.whole) await doc("pieces/"+src.code).update({state:"disponibile", order:"", history:hist(src,`Impegno per #${o.num} liberato`)});
+      else if (src) await doc("pieces/"+src.code).update({l:src.l+pk.l, history:hist(src,`Impegno per #${o.num} liberato: il taglio torna sul rotolo, ${f(src.w)} × ${f(src.l+pk.l)} m`)});
+    }
+    await doc("orders/"+o.num).set({...o, status:"da-preparare", pick:null}); toast("Impegno liberato.");
+  });
+  else if (act==="count-start") run(async()=>{ await doc("meta/count").set({open:true, startedAt:now, seen:{}, seenPos:{}, visited:{}, stockOk:{}, here:"", closedAt:S.count.closedAt||null, lastResult:S.count.lastResult||null}); S.marked.clear(); S.hereSet=""; S.ui.stockFix={}; S.ui.stockEdit={}; toast("Conta avviata: inquadra il QR di una campata."); });
+  else if (act==="seen") run(async()=>{ const pos = b.dataset.pos || S.count.here || ""; await doc("meta/count").update({seen:{[v]:now}, seenPos:{[v]:pos}, ...(pos?{visited:{[pos]:now}}:{})}); });
+  else if (act==="here") run(async()=>{ await doc("meta/count").update({here:v, visited:{[v]:now}}); toast(`Sei in ${esc(posLabel(v))}: conta le bobine e inquadra i residui.`); });
+  else if (act==="stock-ok") run(async()=>{ const gg = S.stock[v]; if (!gg) return; await doc("meta/count").update({stockOk:{[v]:{qty:gg.qty, at:now}}, visited:{[gg.loc]:now}}); delete S.ui.stockEdit[v]; });
+  else if (act==="stock-set") run(async()=>{ const gg = S.stock[v], n = int(S.ui.stockFix[v]); if (!gg) return; if (!(n>=0) || n>999) { toast("Scrivi quante bobine vedi."); S.ui.focus="sf-"+v; return; } await doc("meta/count").update({stockOk:{[v]:{qty:n, at:now}}, visited:{[gg.loc]:now}}); delete S.ui.stockFix[v]; delete S.ui.stockEdit[v]; });
+  else if (act==="stock-edit") { S.ui.stockEdit[v]=true; S.ui.stockFix[v]=""; S.ui.focus="sf-"+v; render(); }
+  else if (act==="closing") { S.ui.closing=true; S.ui.closeChoice={}; render(); window.scrollTo(0,0); }
   else if (act==="closing-cancel") { S.ui.closing=false; render(); }
   else if (act==="close-choice") { S.ui.closeChoice[b.dataset.c]=v; render(); }
   else if (act==="count-close") run(async()=>{
-    const seenMap=S.count.seen||{}, exp=active(); const d=day(Date.now()); let nSeen=0, nMiss=0;
-    for (const x of exp) {
-      if (seenMap[x.code]) { nSeen++; const at=(S.count.seenPos||{})[x.code];
-        if (at && at!==x.loc) await upd(x.code,{lastSeen:seenMap[x.code], missing:false, loc:at, history:hist(x,`Visto alla conta del ${d} in ${posLabel(at)} (era registrato in ${posLabel(x.loc)}): posizione aggiornata`)});
-        else await upd(x.code,{lastSeen:seenMap[x.code], missing:false, history:hist(x,`Visto alla conta del ${d}${at?` in ${posLabel(at)}`:""}`)}); }
-      else { nMiss++; const ch=S.ui.closeChoice[x.code]||"cercare";
-        if (ch==="cercare") await upd(x.code,{missing:true, history:hist(x,`Non trovato alla conta del ${d}: da cercare`)});
-        else await upd(x.code,{state:ch, missing:false, history:hist(x,`Non trovato alla conta del ${d}: segnato ${ch}`)}); }
+    const c = S.count, visited = c.visited||{}, seen = c.seen||{}, at = c.seenPos||{}, okMap = c.stockOk||{};
+    let gOk=0, gFix=0, nSeen=0, nMiss=0;
+    for (const gg of Object.values(S.stock)) { const ok = okMap[gg.key]; if (!ok) continue;
+      if (ok.qty!==gg.qty) { gFix++; await doc("stock/"+gg.key).update({qty:ok.qty, lastCounted:ok.at, history:hist(gg,`Conta del ${d}: contate ${ok.qty} (il gestionale ne diceva ${gg.qty})`)}); }
+      else { gOk++; await doc("stock/"+gg.key).update({lastCounted:ok.at, history:hist(gg,`Conta del ${d}: ${gg.qty} confermate`)}); } }
+    for (const x of activePieces()) {
+      if (seen[x.code]) { nSeen++; const to = at[x.code];
+        if (to && to!==x.loc) await doc("pieces/"+x.code).update({lastSeen:seen[x.code], missing:false, loc:to, history:hist(x,`Visto alla conta del ${d} in ${posLabel(to)} (era registrato in ${posLabel(x.loc)}): posizione aggiornata`)});
+        else await doc("pieces/"+x.code).update({lastSeen:seen[x.code], missing:false, history:hist(x,`Visto alla conta del ${d}${to?` in ${posLabel(to)}`:""}`)}); }
+      else if (visited[x.loc]) { nMiss++; const ch = S.ui.closeChoice[x.code]||"cercare";
+        if (ch==="cercare") await doc("pieces/"+x.code).update({missing:true, history:hist(x,`Non trovato alla conta del ${d}: da cercare`)});
+        else await doc("pieces/"+x.code).update({state:ch, missing:false, history:hist(x,`Non trovato alla conta del ${d}: segnato ${ch}`)}); }
     }
-    await S.db.doc("meta/count").set({open:false, seen:{}, seenPos:{}, here:"", startedAt:S.count.startedAt||null, closedAt:Date.now(), lastResult:{seen:nSeen, missing:nMiss}});
-    S.ui.closing=false; toast(`Conta chiusa: ${nSeen} visti, ${nMiss} non trovati.`);
+    const nBays = Object.keys(visited).length;
+    await doc("meta/count").set({open:false, seen:{}, seenPos:{}, visited:{}, stockOk:{}, here:"", startedAt:c.startedAt||null, closedAt:Date.now(), lastResult:{bays:nBays, groupsOk:gOk, groupsFixed:gFix, seen:nSeen, missing:nMiss}});
+    S.ui.closing=false; toast(`Conta chiusa: ${nBays} campate, ${gFix} ${gFix===1?"correzione":"correzioni"}, ${nMiss} residui non trovati.`);
   });
-  else if (act==="label-set") { S.ui.labelSet=v; render(); }
-  else if (act==="mark-printed") run(async()=>{ const items=labelItems().filter(i=>i.code); for (const it of items) { const x=S.pieces[it.code]; if (x && !x.labelPrinted) await upd(x.code,{labelPrinted:true, history:hist(x,"Etichetta stampata")}); } toast(`${items.length} etichette segnate come stampate.`); });
-  else if (act==="pdf") (async()=>{
-    const items = labelItems(); if (!items.length) return;
+  else if (act==="label-set") { S.ui.labelSet=v; S.ui.labelStart="1"; if (r==="etichette") render(); }
+  else if (act==="sheets") { S.ui.sheets=Number(v)||1; render(); }
+  else if (act==="pdf") {
     if (!window.jspdf || !window.qrcode) { toast("Non riesco a preparare il PDF: ricarica la pagina."); return; }
-    const dl = window.claude ? await claude.use("downloads") : null;
-    const start = labelStart(), filename = S.ui.labelSet==="posizioni" ? "etichette-campate.pdf" : "etichette-rotoli.pdf";
-    if (!dl) { const url = URL.createObjectURL(new Blob([buildPdf(items, start)], {type:"application/pdf"})); const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 60000); toast("PDF scaricato."); return; }
-    try { await dl.save({filename, data: buildPdf(items, start)}); toast("PDF pronto."); }
-    catch(e){ if (e && e.code==="declined") return; toast("Download non riuscito. Riprova."); }
-  })();
+    const items = labelItems(); if (!items.length) return;
+    const set = S.ui.labelSet, start = labelStart();
+    const filename = set==="nuovi" ? `etichette-nuove-${items[0].big}-${items[items.length-1].big}.pdf` : set==="campate" ? "etichette-campate.pdf" : "etichette-ristampa.pdf";
+    downloadPdf(buildPdf(items, start), filename);
+    if (set==="nuovi") run(async()=>{ const first = Number(items[0].big.slice(1)); await doc("meta/seq").set({next:Math.max(nextFree(), first+items.length)}); toast(`PDF scaricato. I codici ${esc(items[0].big)}–${esc(items[items.length-1].big)} sono tuoi: non verranno ristampati.`, 6500); });
+    else toast("PDF scaricato.");
+  }
+  else if (act==="ld-add") { S.ui.load.rows.push(blankRow()); S.ui.focus=`ld-${S.ui.load.rows.length-1}-product`; render(); }
+  else if (act==="ld-del") { S.ui.load.rows.splice(Number(v),1); if (!S.ui.load.rows.length) S.ui.load.rows.push(blankRow()); render(); }
+  else if (act==="ld-example") { S.ui.load = {ref:"Container di prova · 200 bobine", rows:EXAMPLE.map(([product,w,l,qty,loc])=>({product, w:f(w), l:f(l), qty:String(qty), loc}))}; S.ui.loadErr=""; render(); }
+  else if (act==="ld-save") run(async()=>{
+    const rows = loadRows(), bad = rows.findIndex(x=>!(x.product && x.w>0 && x.l>0 && x.qty>0 && x.qty<=999 && x.loc));
+    if (bad>=0) { S.ui.loadErr = `Controlla la riga ${bad+1}: modello, misura, numero di bobine e campata.`; return; }
+    const ref = (S.ui.load.ref||"").trim() || "senza riferimento", tot = rows.reduce((s,x)=>s+x.qty,0);
+    for (const x of rows) await addStock(x, x.qty, `Carico del ${d} (${ref}): +${x.qty} ${x.qty===1?"bobina":"bobine"}`);
+    S.ui.load=null; S.ui.loadErr=""; S.ui.filter="intere"; toast(`Carico registrato: ${tot} bobine in ${new Set(rows.map(x=>x.loc)).size} campate, nessuna scansione.`, 6000); go("inventario");
+  });
 });
-document.addEventListener("input", ev => {
-  const t = ev.target;
-  const put = (id, html) => { const el=document.getElementById(id); if (el) el.innerHTML=html; };
-  if (t.dataset.find) { S.ui.find[t.dataset.find]=t.value; put("find-results", findResults()); }
-  else if (t.dataset.cut) { S.ui.cut[t.dataset.cut]=t.value; const p=S.pieces[route()]; if (p) put("cut-calc", cutCalc(p)); }
-  else if (t.dataset.fix) { const k=t.dataset.fix; if (k==="w") S.ui.fixW=t.value; else if (k==="l") S.ui.fixL=t.value; else S.ui.fixWhy=t.value; S.ui.fixErr=""; }
-  else if (t.dataset.draft) { const o=S.orders[S.ui.selOrder], d=S.ui.draft[S.ui.selOrder]; d.l=t.value; if (o && S.pieces[d.src]) put("draft-calc", draftCalc(o, S.pieces[d.src], d)); }
+function takeInput(t){
+  const put = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  if (t.dataset.find) { S.ui.find[t.dataset.find]=t.value; if (t.tagName!=="SELECT") put("find-results", findResults()); }
+  else if (t.dataset.cut) { S.ui.cut[t.dataset.cut]=t.value; const r=route(); if (r.startsWith("g-") && S.stock[r.slice(2)]) put("cut-calc", gcutCalc(S.stock[r.slice(2)])); else if (S.pieces[r]) put("cut-calc", cutCalc(S.pieces[r])); }
+  else if (t.dataset.fix) { S.ui.fix[t.dataset.fix]=t.value; S.ui.fix.err=""; }
+  else if (t.dataset.draft) { const o=S.orders[S.ui.selOrder], dr=S.ui.draft[S.ui.selOrder]; if (!dr) return; dr.l=t.value; const src=draftSrc(dr); if (o && src) put("draft-calc", draftCalc(o, src, dr, dr.src.startsWith("g:"))); }
   else if ("labelStart" in t.dataset) { S.ui.labelStart=t.value; const items=labelItems(); put("label-count", labelCount(items)); put("label-sheet", labelSheet(items)); }
-});
+  else if (t.dataset.load!=null && S.ui.load) { const row=S.ui.load.rows[Number(t.dataset.load)]; if (row) row[t.dataset.k]=t.value; put("ld-total", loadTotal()); }
+  else if (t.id==="ld-ref" && S.ui.load) S.ui.load.ref=t.value;
+  else if (t.dataset.stockfix) S.ui.stockFix[t.dataset.stockfix]=t.value;
+  else if (t.dataset.other) { S.ui.other[t.dataset.other]=t.value; S.ui.otherErr=""; }
+  else if (t.dataset.link) S.ui.link[t.dataset.link]=t.value;
+  else if (t.dataset.gmove) S.ui.move.n=t.value;
+}
+document.addEventListener("input", ev => takeInput(ev.target));
 document.addEventListener("change", ev => {
   const t = ev.target;
-  if (t.dataset.find==="product") { S.ui.find.product=t.value; render(); }
-  if (t.dataset.actChange==="here" && S.db && !S.readOnly) run(async()=>{ await S.db.doc("meta/count").update({here:t.value}); });
+  if (t.tagName==="SELECT") takeInput(t);
+  if (t.dataset.find==="product") render();
+  if (t.dataset.actChange==="here" && S.db && t.value) run(async()=>{ await doc("meta/count").update({here:t.value, visited:{[t.value]:Date.now()}}); });
 });
-window.addEventListener("hashchange", () => { S.ui.panel=""; S.ui.closing=false; render(); afterData(); window.scrollTo(0,0); });
+document.addEventListener("keydown", ev => {
+  if (ev.key!=="Enter" || ev.target.tagName!=="INPUT") return;
+  const t = ev.target, sel = t.dataset.stockfix ? `[data-act="stock-set"][data-v="${CSS.escape(t.dataset.stockfix)}"]` : t.dataset.link ? `[data-act="link"]` : null;
+  if (sel) { ev.preventDefault(); const btn = document.querySelector(sel); if (btn) btn.click(); }
+});
+window.addEventListener("hashchange", () => { S.ui.panel=""; S.ui.closing=false; S.ui.scrapConfirm=false; S.ui.loadErr=""; S.ui.otherErr=""; render(); afterData(); window.scrollTo(0,0); });
 
-/* ---------- boot ---------- */
+/* ---------- avvio ---------- */
 async function refreshNames(){
   if (!S.user) return; const ids = new Set();
-  list().forEach(p=>(p.history||[]).forEach(e=>{ if (e.by && !(e.by in S.names)) ids.add(e.by); }));
+  [...pieces(), ...Object.values(S.stock), ...Object.values(S.pending)].forEach(x=>(x.history||[]).forEach(e=>{ if (e.by && !(e.by in S.names)) ids.add(e.by); }));
   if (!ids.size) return;
-  try { const ps = await S.user.profiles([...ids].slice(0,32)); for (const [id,pr] of Object.entries(ps)) S.names[id] = pr.name || ""; render(); } catch(e){}
+  try { const ps = await S.user.profiles([...ids].slice(0,32)); for (const [id,pr] of Object.entries(ps)) S.names[id] = pr.name || ""; for (const id of ids) if (!(id in S.names)) S.names[id] = ""; scheduleRender(); } catch(e){}
 }
 (async () => {
   render();
-  const timer = setTimeout(()=>{ if (!S.ready.pieces) { S.slow=true; render(); } }, 10000);
+  const timer = setTimeout(()=>{ if (!S.ready) { S.slow=true; render(); } }, 10000);
   const db = window.claude ? await claude.use("db") : null;
   if (!db) { clearTimeout(timer); S.noDb=true; render(); return; }
   S.db = db;
-  window.claude.use("user").then(async u => { if (!u) return; S.user=u; try { S.me = await u.id(); const can = await u.can("data.write"); if (can===false) { S.readOnly=true; render(); } } catch(e){} refreshNames(); });
-  db.collection("pieces").onSnapshot(snap => { const m={}; snap.docs.forEach(d=>{ m[d.id]=d.data(); }); S.pieces=m; if (!snap.metadata.fromCache) { S.ready.pieces=true; clearTimeout(timer); } else if (snap.size) S.ready.pieces=true; render(); afterData(); clearTimeout(refreshNames._t); refreshNames._t=setTimeout(refreshNames, 2500); }, () => { S.ready.pieces=true; clearTimeout(timer); render(); });
-  db.collection("orders").onSnapshot(snap => { const m={}; snap.docs.forEach(d=>{ m[d.id]=d.data(); }); S.orders=m; S.ready.orders=true; render(); }, ()=>{});
-  db.doc("meta/count").onSnapshot(snap => { S.count = snap.exists ? snap.data() : {open:false, seen:{}}; S.ready.count=true; render(); afterData(); }, ()=>{});
+  window.claude.use("user").then(async u => { if (!u) return; S.user=u; try { S.me = await u.id(); } catch(e){} refreshNames(); });
+  const col = (name) => db.collection(name).onSnapshot(snap => { const m = {}; snap.docs.forEach(x=>{ m[x.id]=x.data(); }); S[name]=m; S.ready=true; clearTimeout(timer); scheduleRender(); clearTimeout(refreshNames._t); refreshNames._t=setTimeout(refreshNames, 2500); }, ()=>{});
+  ["pieces","orders","stock","pending"].forEach(col);
+  db.doc("meta/count").onSnapshot(s => { S.count = s.exists ? s.data() : {open:false}; scheduleRender(); }, ()=>{});
+  db.doc("meta/seq").onSnapshot(s => { S.seq = s.exists ? s.data() : {next:FIRST_NEW}; scheduleRender(); }, ()=>{});
 })();
 </script>
 
