@@ -10,6 +10,7 @@ import { extractSupplierInvoice } from "./lib/supplier-invoice-extract.js";
 import { computeSupplierLandedCosts, hasSupplierInvoiceCosts, normalizeSupplierInvoiceCosts } from "./lib/supplier-landed-cost.js";
 import { renderQuoteLinkErrorPage, renderQuotePublicPage } from "./lib/quote-public-page.js";
 import { buildSalesRequestSearchPatterns } from "./lib/sales-search.js";
+import { createProvaRotoliApi } from "./lib/prova-rotoli-qr.js";
 import { createServer } from "node:http";
 import { mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
 import { createReadStream, existsSync, mkdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -22673,6 +22674,45 @@ async function handleQuoteLinkRequest(req, res, url, { onQuoteHost = false } = {
   return true;
 }
 
+// Pagina di prova «Rotoli con QR» (/prova-rotoli): dati FINTI in un documento
+// a parte, mai l'inventario vero. Vedi lib/prova-rotoli-qr.js.
+const PROVA_ROTOLI_DOC_KEY = "prova_rotoli_qr";
+const provaRotoliUserCache = new Map();
+async function readProvaRotoliUsers() {
+  await ensureStore();
+  const store = await readJson(STORE_PATH, { users: [] });
+  return Array.isArray(store?.users) ? store.users : [];
+}
+const provaRotoliApi = createProvaRotoliApi({
+  loadState: () => (USE_POSTGRES
+    ? readDatabaseDocument(PROVA_ROTOLI_DOC_KEY, null)
+    : readLocalJson(join(DATA_DIR, "prova-rotoli-qr.json"), null)),
+  saveState: (state) => (USE_POSTGRES
+    ? writeDatabaseDocument(PROVA_ROTOLI_DOC_KEY, state)
+    : writeLocalJson(join(DATA_DIR, "prova-rotoli-qr.json"), state)),
+  async getUser(req) {
+    const sessionId = String(parseCookies(req.headers.cookie).vertex_session || "");
+    if (!sessionId) return null;
+    const hit = provaRotoliUserCache.get(sessionId);
+    if (hit && Date.now() - hit.at < 30_000) return hit.user;
+    const { user } = await getSessionContextFromUsers(req, await readProvaRotoliUsers());
+    const slim = user ? { id: String(user.id), name: String(user.name || user.email || ""), role: String(user.role || "") } : null;
+    provaRotoliUserCache.set(sessionId, { user: slim, at: Date.now() });
+    if (provaRotoliUserCache.size > 300) provaRotoliUserCache.delete(provaRotoliUserCache.keys().next().value);
+    return slim;
+  },
+  async listUserNames(ids) {
+    const wanted = new Set(ids.map(String));
+    const out = {};
+    for (const user of await readProvaRotoliUsers()) {
+      if (wanted.has(String(user.id))) out[String(user.id)] = String(user.name || user.email || "");
+    }
+    return out;
+  },
+  readBody: (req) => readBody(req, { maxBytes: 120_000 }),
+  sendJson,
+});
+
 const server = createServer(async (req, res) => {
   const rawRequestPath = String(req.url || "/").split("?")[0] || "/";
   const url = new URL(req.url || "/", `http://${req.headers.host}`);
@@ -22700,6 +22740,10 @@ const server = createServer(async (req, res) => {
     const onQuoteHost = Boolean(QUOTE_LINK_HOST) && incomingHost.split(":")[0] === QUOTE_LINK_HOST;
     if (onQuoteHost || url.pathname.startsWith("/preventivo/")) {
       if (await handleQuoteLinkRequest(req, res, url, { onQuoteHost })) return;
+    }
+    // Prova «Rotoli con QR»: archivio suo, fuori dal lock globale dello stato.
+    if (url.pathname.startsWith("/api/prova-rotoli/")) {
+      if (await provaRotoliApi(req, res, url)) return;
     }
     if (url.pathname.startsWith("/api/")) {
       const method = String(req.method || "GET").toUpperCase();
@@ -22753,6 +22797,9 @@ const server = createServer(async (req, res) => {
     }
     // Tracking pubblico cliente: /track/:token → serve la pagina tracking.html
     // (la pagina poi fetch /api/public/track/:token per popolare i dati)
+    if (requestedPath === "/prova-rotoli" || requestedPath === "/prova-rotoli/") {
+      requestedPath = "/prova-rotoli.html";
+    }
     if (requestedPath.startsWith("/track/")) {
       requestedPath = "/tracking.html";
     }
