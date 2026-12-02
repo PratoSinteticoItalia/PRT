@@ -1,0 +1,297 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import { readFileSync } from "node:fs";
+import {
+  applyMagazzinoOp,
+  buildMagazzinoState,
+  canonicalProducts,
+  createMagazzinoApi,
+  isMagazzinoPiece,
+  normalizeBayId,
+  normalizeMagazzinoBays,
+} from "../lib/magazzino.js";
+
+let seq = 0;
+const makePiece = (base) => ({ id: `n${++seq}`, sqm: base.width * base.length, ...base });
+const roll = (id, extra = {}) => ({ id, product: "Tasso 40 mm", width: 2, length: 25, pieceType: "intero", pieceState: "disponibile", units: 1, location: "", code: "", ...extra });
+const BAYS = [{ id: "A1-1", name: "Scaffale A", note: "" }, { id: "A1-2", name: "Scaffale A", note: "" }, { id: "TERRA", name: "A terra", note: "" }];
+const user = { id: "u1", name: "Mario", role: "warehouse" };
+
+test("nomi campata: maiuscolo, niente caratteri strani", () => {
+  assert.equal(normalizeBayId(" a1-1 "), "A1-1");
+  assert.equal(normalizeBayId("terra"), "TERRA");
+  assert.equal(normalizeBayId("a terra"), "A-TERRA");
+  assert.equal(normalizeBayId("../x"), "");
+  assert.equal(normalizeBayId(""), "");
+  const doc = normalizeMagazzinoBays({ version: 3, bays: [{ id: "A10-1" }, { id: "a2-1" }, { id: "A2-1" }, { id: "" }] });
+  assert.deepEqual(doc.bays.map((bay) => bay.id), ["A2-1", "A10-1"]);
+  assert.equal(doc.version, 3);
+});
+
+test("stesso modello scritto in modi diversi → una riga sola, spessori diversi separati", () => {
+  const map = canonicalProducts(["Palma", "Palma 40 mm", "Palma 40mm", "Palma 40 mm", "Ginepro 35 mm", "Ginepro 45 mm", "Ginepro", "Cedro"]);
+  assert.equal(map.get("Palma").key, map.get("Palma 40 mm").key);
+  assert.equal(map.get("Palma 40mm").key, map.get("Palma 40 mm").key);
+  assert.equal(map.get("Palma").label, "Palma 40 mm");
+  assert.notEqual(map.get("Ginepro 35 mm").key, map.get("Ginepro 45 mm").key);
+  assert.notEqual(map.get("Ginepro").key, map.get("Ginepro 35 mm").key);
+  assert.equal(map.get("Cedro").label, "Cedro");
+});
+
+test("la pagina mostra solo rotoli e residui ancora in magazzino", () => {
+  assert.equal(isMagazzinoPiece(roll("a")), true);
+  assert.equal(isMagazzinoPiece(roll("b", { pieceState: "evaso" })), false);
+  assert.equal(isMagazzinoPiece(roll("c", { units: 10 })), false);
+  assert.equal(isMagazzinoPiece({ id: "d", product: "Colla", units: 1 }), false);
+  const state = buildMagazzinoState({
+    inventory: [roll("a", { location: "A1-1" }), roll("b", { pieceState: "evaso" }), roll("c", { product: "Tasso 40mm", pieceType: "residuo", length: 7.5 })],
+    baysDoc: { version: 1, bays: BAYS },
+    logDoc: { version: 1, entries: [{ id: "e1", text: "x" }] },
+    revision: "r1",
+  });
+  assert.deepEqual(state.pieces.map((piece) => piece.id), ["a", "c"]);
+  assert.equal(state.pieces[0].pk, state.pieces[1].pk);
+  assert.equal(state.pieces[0].loc, "A1-1");
+  assert.equal(state.bays.length, 3);
+  assert.equal(state.log.length, 1);
+});
+
+test("campate: creazione in blocco, doppioni saltati, tolta solo se vuota", () => {
+  const added = applyMagazzinoOp({ inventory: [], bays: BAYS, body: { op: "bays-add", bays: [{ id: "a1-1" }, { id: "B1-1", name: "Scaffale B" }, { id: "B1-2" }] }, user });
+  assert.equal(added.error, undefined);
+  assert.deepEqual(added.bays.map((bay) => bay.id), ["A1-1", "A1-2", "B1-1", "B1-2", "TERRA"]);
+  assert.match(added.log[0].text, /Create 2 campate/);
+  assert.equal(applyMagazzinoOp({ inventory: [], bays: BAYS, body: { op: "bays-add", bays: [{ id: "A1-1" }] }, user }).error, "bays_exist");
+  assert.equal(applyMagazzinoOp({ inventory: [], bays: BAYS, body: { op: "bays-add", bays: [{ id: "??" }] }, user }).error, "invalid_bay_id");
+
+  const busy = applyMagazzinoOp({ inventory: [roll("a", { location: "A1-1" })], bays: BAYS, body: { op: "bay-remove", id: "A1-1" }, user });
+  assert.equal(busy.error, "bay_not_empty");
+  assert.equal(busy.count, 1);
+  const gone = applyMagazzinoOp({ inventory: [roll("a", { location: "A1-1", pieceState: "evaso" })], bays: BAYS, body: { op: "bay-remove", id: "a1-1" }, user });
+  assert.deepEqual(gone.bays.map((bay) => bay.id), ["A1-2", "TERRA"]);
+
+  const renamed = applyMagazzinoOp({ inventory: [], bays: BAYS, body: { op: "bay-update", id: "TERRA", name: "Pavimento", note: "vicino al portone" }, user });
+  assert.equal(renamed.bays.find((bay) => bay.id === "TERRA").note, "vicino al portone");
+});
+
+test("carico container: una bobina per pezzo, già nella campata giusta", () => {
+  const before = [roll("old")];
+  const result = applyMagazzinoOp({
+    inventory: before,
+    bays: BAYS,
+    body: { op: "load", ref: "Container 12", rows: [
+      { product: "Tasso 40 mm", width: "2", length: "25", count: 3, location: "a1-1" },
+      { product: "Cedro", width: 4, length: "25,5", count: "2", location: "" },
+    ] },
+    user,
+    makePiece,
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(result.inventory.length, 6);
+  assert.equal(before.length, 1, "l'inventario di partenza non va toccato");
+  assert.equal(result.changed.length, 5);
+  assert.deepEqual(result.changed.map((piece) => piece.location), ["A1-1", "A1-1", "A1-1", "", ""]);
+  assert.equal(result.changed[3].length, 25.5);
+  assert.equal(result.changed[0].pieceType, "intero");
+  assert.equal(result.changed[0].note, "Carico Container 12");
+  assert.equal(result.log.length, 2);
+  assert.match(result.log[0].text, /3 bobine Tasso 40 mm 2 × 25 m → A1-1/);
+  assert.match(result.log[1].text, /senza campata/);
+
+  const bad = (rows) => applyMagazzinoOp({ inventory: [], bays: BAYS, body: { op: "load", rows }, user, makePiece }).error;
+  assert.equal(bad([{ product: "Tasso", width: 2, length: 25, count: 1, location: "Z9" }]), "unknown_bay");
+  assert.equal(bad([{ product: "", width: 2, length: 25, count: 1 }]), "invalid_product");
+  assert.equal(bad([{ product: "Tasso", width: 0, length: 25, count: 1 }]), "invalid_dimensions");
+  assert.equal(bad([{ product: "Tasso", width: 2, length: 25, count: 1.5 }]), "invalid_count");
+  assert.equal(bad([{ product: "Tasso", width: 2, length: 25, count: 500 }, { product: "Tasso", width: 2, length: 25, count: 501 }]), "invalid_count");
+  assert.equal(bad([{ product: "Tasso", width: 2, length: 25, count: 500 }, { product: "Tasso", width: 2, length: 25, count: 500 }, { product: "Tasso", width: 2, length: 25, count: 1 }]), "too_many_rolls");
+});
+
+test("sposta: solo i pezzi che cambiano posto, registro leggibile", () => {
+  const inventory = [roll("a"), roll("b"), roll("c", { location: "A1-2" }), roll("r", { pieceType: "residuo", length: 7 })];
+  const result = applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "move", ids: ["a", "b", "c", "r"], location: "A1-2" }, user });
+  assert.deepEqual(result.changed.map((piece) => piece.id), ["a", "b", "r"]);
+  assert.equal(result.inventory[0].location, "A1-2");
+  assert.equal(inventory[0].location, "", "l'inventario di partenza non va toccato");
+  assert.deepEqual(result.log.map((entry) => entry.text), [
+    "Spostate 2 bobine Tasso 40 mm 2 × 25 m da senza campata a A1-2",
+    "Spostato 1 residuo Tasso 40 mm 2 × 7 m da senza campata a A1-2",
+  ]);
+  assert.deepEqual(result.log[0].keys, ["tasso 40 mm|2|25"], "lo storico del gruppo ritrova lo spostamento");
+  assert.deepEqual(result.log[0].locs, ["A1-2"]);
+  const same = applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "move", ids: ["c"], location: "A1-2" }, user });
+  assert.equal(same.inventory, undefined);
+  assert.equal(same.changed.length, 0);
+  assert.equal(applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "move", ids: ["zzz"], location: "A1-2" }, user }).error, "piece_not_found");
+  assert.equal(applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "move", ids: ["a"], location: "Q1" }, user }).error, "unknown_bay");
+  const out = applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "move", ids: ["c"], location: "" }, user });
+  assert.equal(out.inventory[2].location, "");
+});
+
+test("misura corretta e scarto: solo pezzi disponibili, scarto solo per i residui", () => {
+  const inventory = [roll("a"), roll("r", { pieceType: "residuo", length: 7, location: "A1-1" }), roll("i", { pieceType: "residuo", pieceState: "impegnato" })];
+  const fixed = applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "fix", id: "r", length: "6,8" }, user });
+  assert.equal(fixed.inventory[1].length, 6.8);
+  assert.equal(fixed.inventory[1].sqm, 13.6);
+  assert.equal(applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "fix", id: "r", length: 7 }, user }).error, "same_measure");
+  assert.equal(applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "fix", id: "i", length: 3 }, user }).error, "piece_committed");
+
+  const scrapped = applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "scrap", id: "r", reason: "Troppo piccolo" }, user });
+  assert.deepEqual(scrapped.removed, ["r"]);
+  assert.equal(scrapped.inventory.length, 2);
+  assert.match(scrapped.log[0].text, /troppo piccolo · era in A1-1/);
+  assert.equal(applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "scrap", id: "a" }, user }).error, "not_a_residue");
+  assert.equal(applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "scrap", id: "i" }, user }).error, "piece_committed");
+  assert.equal(applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "boh" }, user }).error, "invalid_op");
+});
+
+function fakeRes() {
+  return { status: 0, body: null, writeHead(status) { this.status = status; }, end() {} };
+}
+
+function makeApi() {
+  const docs = new Map();
+  const saved = [];
+  const api = createMagazzinoApi({
+    readDoc: async (key, fallback) => (docs.has(key) ? structuredClone(docs.get(key)) : fallback),
+    writeDoc: async (key, value) => { docs.set(key, structuredClone(value)); },
+    saveInventory: async (store, delta) => { store._rev = (store._rev || 0) + 1; saved.push(delta); },
+    storeRevision: (store) => String(store._rev || 0),
+    makePiece,
+    newId: () => `e${++seq}`,
+    readBody: async (req) => req.body,
+    sendJson: (res, status, body) => { res.status = status; res.body = body; },
+  });
+  return { api, docs, saved };
+}
+
+test("API: accesso solo ufficio e magazzino", async () => {
+  const { api } = makeApi();
+  const url = new URL("http://x/api/magazzino/state");
+  const anon = fakeRes();
+  await api({ method: "GET" }, anon, url, { store: {}, user: null });
+  assert.equal(anon.status, 401);
+  const crew = fakeRes();
+  await api({ method: "GET" }, crew, url, { store: {}, user: { id: "c", role: "crew" } });
+  assert.equal(crew.status, 403);
+});
+
+test("API: campate, carico e lettura con revisione", async () => {
+  const { api, docs, saved } = makeApi();
+  const store = { inventory: [roll("old")] };
+  const opUrl = new URL("http://x/api/magazzino/op");
+
+  const bays = fakeRes();
+  await api({ method: "POST", body: { op: "bays-add", bays: [{ id: "A1-1" }] } }, bays, opUrl, { store, user });
+  assert.equal(bays.status, 200);
+  assert.equal(docs.get("magazzino_campate").bays[0].id, "A1-1");
+  assert.equal(saved.length, 0, "le campate non riscrivono l'inventario");
+
+  const load = fakeRes();
+  await api({ method: "POST", body: { op: "load", rows: [{ product: "Cedro", width: 2, length: 25, count: 2, location: "A1-1" }] } }, load, opUrl, { store, user });
+  assert.equal(load.status, 200);
+  assert.equal(store.inventory.length, 3);
+  assert.equal(saved[0].changed.length, 2);
+  assert.equal(load.body.createdIds.length, 2);
+  assert.equal(load.body.message, "Caricate 2 bobine.");
+  assert.equal(docs.get("magazzino_registro").entries.length, 2);
+
+  const read = fakeRes();
+  await api({ method: "GET" }, read, new URL("http://x/api/magazzino/state"), { store, user });
+  assert.equal(read.status, 200);
+  assert.equal(read.body.revision, load.body.revision);
+  assert.equal(read.body.me.name, "Mario");
+  const same = fakeRes();
+  await api({ method: "GET" }, same, new URL(`http://x/api/magazzino/state?since=${encodeURIComponent(read.body.revision)}`), { store, user });
+  assert.equal(same.status, 204);
+
+  const bad = fakeRes();
+  await api({ method: "POST", body: { op: "move", ids: ["nope"], location: "A1-1" } }, bad, opUrl, { store, user });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.body.error, "piece_not_found");
+});
+
+// Il codice dell'etichetta segue il materiale nei tagli veri di Spedizioni
+// (applyInventoryCommitment / releaseInventoryCommitmentsForOrder in server.js).
+const serverSource = readFileSync(new URL("../server.js", import.meta.url), "utf8");
+function serverSlice(from, to) {
+  const start = serverSource.indexOf(from);
+  const end = serverSource.indexOf(to, start);
+  assert.ok(start >= 0 && end > start, `slice ${from}`);
+  return serverSource.slice(start, end);
+}
+function commitmentContext() {
+  let n = 0;
+  const toNumber = (value) => Number(String(value ?? 0).replace(",", ".")) || 0;
+  const context = {
+    toNumber,
+    randomUUID: () => `id${++n}`,
+    normalizeInventoryPieceType: (value) => (["intero", "residuo", "taglio"].includes(value) ? value : "intero"),
+    normalizeInventoryPieceState: (value, fallback) => (["disponibile", "impegnato", "evaso"].includes(value) ? value : (fallback || "disponibile")),
+    inferInventoryPieceDimensions: (item) => ({ width: toNumber(item.width), length: toNumber(item.length), sqm: toNumber(item.width) * toNumber(item.length) }),
+    normalizeInventoryAllocationRecord: (item) => ({ ...item, status: item.status || "impegnato" }),
+    normalizeOperations: (order) => order.operations,
+    orderNumberForInventory: (order) => order.orderNumber,
+    buildInventoryPieceLabel: () => "pezzo",
+    buildInventorySuggestionsForOrder: () => ({ suggestions: [] }),
+  };
+  const code = serverSlice("function normalizeInventoryLocation", "function backfillInventoryIds")
+    + serverSlice("function applyInventoryCommitment", "// Stessa condizione di \"gestito operativamente\"")
+    + ";({ normalizeInventoryPieceRecord, applyInventoryCommitment, releaseInventoryCommitmentsForOrder })";
+  return vm.runInNewContext(code, context);
+}
+
+test("pezzo: campata e codice sopravvivono alla normalizzazione, valori strani scartati", () => {
+  const { normalizeInventoryPieceRecord } = commitmentContext();
+  const kept = normalizeInventoryPieceRecord({ id: "a", product: "Tasso", width: 2, length: 25, location: "a1-1", code: "r10001" });
+  assert.equal(kept.location, "A1-1");
+  assert.equal(kept.code, "R10001");
+  const dropped = normalizeInventoryPieceRecord({ id: "b", product: "Tasso", width: 2, length: 25, location: "<script>", code: "12" });
+  assert.equal(dropped.location, "");
+  assert.equal(dropped.code, "");
+});
+
+test("taglio in Spedizioni: il codice passa al residuo, e torna indietro se l'impegno si libera", () => {
+  const { applyInventoryCommitment, releaseInventoryCommitmentsForOrder } = commitmentContext();
+  const store = {
+    inventory: [{ id: "src", product: "Tasso", width: 2, length: 10, pieceType: "residuo", pieceState: "disponibile", units: 1, location: "A1-1", code: "R10001" }],
+    orders: [{ id: "o1", orderNumber: "2788", operations: { warehouse: {} } }],
+  };
+  const done = applyInventoryCommitment(store, store.orders[0], [{ sourcePieceId: "src", product: "Tasso", width: 2, length: 4, action: "cut" }]);
+  assert.equal(done.ok, true);
+  const cut = store.inventory.find((piece) => piece.id === "src");
+  const residue = store.inventory.find((piece) => piece.residueFromPieceId === "src");
+  assert.equal(cut.code, "", "il taglio che esce non ha più l'etichetta");
+  assert.equal(cut.pieceState, "impegnato");
+  assert.equal(residue.code, "R10001", "l'etichetta resta sul materiale a scaffale");
+  assert.equal(residue.location, "A1-1");
+  assert.equal(residue.length, 6);
+
+  residue.location = "B2-1"; // spostato prima che l'ordine venga annullato
+  const released = releaseInventoryCommitmentsForOrder(store, store.orders[0]);
+  assert.equal(released.ok, true);
+  const back = store.inventory.find((piece) => piece.id === "src");
+  assert.equal(store.inventory.length, 1);
+  assert.equal(back.length, 10);
+  assert.equal(back.code, "R10001");
+  assert.equal(back.location, "B2-1");
+  assert.equal(back.pieceState, "disponibile");
+});
+
+test("taglio da una bobina intera senza etichetta: il residuo nasce senza codice", () => {
+  const { applyInventoryCommitment } = commitmentContext();
+  const store = {
+    inventory: [{ id: "whole", product: "Cedro", width: 2, length: 25, pieceType: "intero", pieceState: "disponibile", units: 1, location: "A1-2", code: "" }],
+    orders: [{ id: "o2", orderNumber: "2791", operations: { warehouse: {} } }],
+  };
+  applyInventoryCommitment(store, store.orders[0], [
+    { sourcePieceId: "whole", product: "Cedro", width: 2, length: 8, action: "cut" },
+    { sourcePieceId: "whole", product: "Cedro", width: 2, length: 5, action: "cut" },
+  ]);
+  const residue = store.inventory.find((piece) => piece.residueFromPieceId === "whole");
+  assert.equal(residue.code, "");
+  assert.equal(residue.location, "A1-2");
+  assert.equal(residue.length, 12);
+  assert.ok(store.inventory.every((piece) => piece.code === ""));
+});

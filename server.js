@@ -11,6 +11,7 @@ import { computeSupplierLandedCosts, hasSupplierInvoiceCosts, normalizeSupplierI
 import { renderQuoteLinkErrorPage, renderQuotePublicPage } from "./lib/quote-public-page.js";
 import { buildSalesRequestSearchPatterns } from "./lib/sales-search.js";
 import { createProvaRotoliApi } from "./lib/prova-rotoli-qr.js";
+import { createMagazzinoApi } from "./lib/magazzino.js";
 import { createServer } from "node:http";
 import { mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
 import { createReadStream, existsSync, mkdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -1313,6 +1314,10 @@ async function ensureRelationalSchema() {
       ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS committed_at TEXT DEFAULT '';
       ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS fulfilled_at TEXT DEFAULT '';
       ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS note TEXT DEFAULT '';
+      -- Magazzino (dic 2026): campata dove sta il pezzo ("" = senza campata) e
+      -- codice dell'etichetta QR dei residui ("" = nessuna). Vedi lib/magazzino.js.
+      ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS location TEXT DEFAULT '';
+      ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS code TEXT DEFAULT '';
       CREATE INDEX IF NOT EXISTS inventory_residue_from_idx ON inventory_items (residue_from_piece_id) WHERE residue_from_piece_id != '';
       CREATE INDEX IF NOT EXISTS orders_shopify_id_idx       ON orders (shopify_numeric_id);
       CREATE INDEX IF NOT EXISTS orders_updated_at_idx       ON orders (updated_at DESC);
@@ -1821,6 +1826,8 @@ function dbRowToInventoryItem(row) {
     committedAt: row.committed_at || "",
     fulfilledAt: row.fulfilled_at || "",
     note: row.note || "",
+    location: row.location || "",
+    code: row.code || "",
     createdAt: row.created_at || "",
   };
 }
@@ -2649,9 +2656,9 @@ async function upsertInventoryItemToDb(item) {
       INSERT INTO inventory_items (
         id, product, family, piece_type, piece_state, width, length, units, label, allocated_to_order_id,
         sqm, variant, committed_order_number, allocation_id, parent_piece_id, residue_from_piece_id,
-        committed_at, fulfilled_at, note, updated_at
+        committed_at, fulfilled_at, note, location, code, updated_at
       )
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,NOW())
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,NOW())
       ON CONFLICT (id) DO UPDATE SET
         product=EXCLUDED.product, family=EXCLUDED.family,
         piece_type=EXCLUDED.piece_type, piece_state=EXCLUDED.piece_state,
@@ -2665,6 +2672,7 @@ async function upsertInventoryItemToDb(item) {
         residue_from_piece_id=EXCLUDED.residue_from_piece_id,
         committed_at=EXCLUDED.committed_at, fulfilled_at=EXCLUDED.fulfilled_at,
         note=EXCLUDED.note,
+        location=EXCLUDED.location, code=EXCLUDED.code,
         updated_at=NOW()
     `, [
       String(item.id),
@@ -2683,6 +2691,8 @@ async function upsertInventoryItemToDb(item) {
       String(item.committedAt || ""),
       String(item.fulfilledAt || ""),
       String(item.note || ""),
+      String(item.location || ""),
+      String(item.code || ""),
     ]);
     pool.query("SELECT pg_notify('psi_ops_cache_invalidate', 'inventory')").catch(() => {});
   } catch (err) {
@@ -5536,6 +5546,16 @@ function buildInventoryPieceLabel(piece = {}) {
   return String(piece.product || "Pezzo");
 }
 
+function normalizeInventoryLocation(value = "") {
+  const id = String(value || "").trim().toUpperCase();
+  return /^[A-Z0-9][A-Z0-9-]{0,23}$/.test(id) ? id : "";
+}
+
+function normalizeInventoryCode(value = "") {
+  const code = String(value || "").trim().toUpperCase();
+  return /^[A-Z][0-9]{3,7}$/.test(code) ? code : "";
+}
+
 function normalizeInventoryPieceRecord(item = {}) {
   const pieceType = normalizeInventoryPieceType(item.pieceType || item.status);
   const { width, length, sqm } = inferInventoryPieceDimensions(item);
@@ -5558,6 +5578,10 @@ function normalizeInventoryPieceRecord(item = {}) {
     fulfilledAt: String(item.fulfilledAt || ""),
     committedAt: String(item.committedAt || ""),
     note: String(item.note || ""),
+    // Magazzino (dic 2026): campata e codice etichetta. Vanno tenuti qui,
+    // altrimenti reconcileStoreData e gli impegni li cancellerebbero.
+    location: normalizeInventoryLocation(item.location),
+    code: normalizeInventoryCode(item.code),
     units,
     createdAt: item.createdAt || new Date().toISOString(),
   };
@@ -8289,6 +8313,11 @@ function applyInventoryCommitment(store = {}, order = {}, rawSuggestions = []) {
       };
       inventory.unshift(residuePiece);
       residuePieceId = residuePiece.id;
+      // L'etichetta QR segue il materiale che resta in magazzino: il residuo
+      // tiene il codice (e la campata) del pezzo tagliato, il taglio che esce
+      // non ne ha più. Da una bobina intera senza codice nasce un residuo
+      // senza codice, «da etichettare» nella pagina Magazzino.
+      sourcePiece.code = "";
     }
 
     measuredSuggestions.forEach((suggestion, index) => {
@@ -8323,6 +8352,7 @@ function applyInventoryCommitment(store = {}, order = {}, rawSuggestions = []) {
           id: randomUUID(),
           pieceType: "taglio",
           status: normalizeInventoryPieceType(sourceSnapshot.status) === "residuo" ? "residuo" : "intero",
+          code: "",
           parentPieceId: sourceSnapshot.id,
           residueFromPieceId: "",
           note: sourceSnapshot.note || `Taglio ordine ${orderNumber}`,
@@ -8458,6 +8488,12 @@ function releaseInventoryCommitmentsForOrder(store = {}, order = {}) {
       sourcePiece.units = 1;
       sourcePiece.status = restoredType;
       sourcePiece.pieceType = restoredType;
+      // Il residuo rientra nel pezzo d'origine: etichetta e campata sono
+      // quelle del residuo, che è il materiale rimasto fisicamente a scaffale.
+      const residueCode = residuePieces.map((piece) => piece.code).find(Boolean) || "";
+      if (residueCode && !sourcePiece.code) sourcePiece.code = residueCode;
+      const residueLocation = residuePieces.map((piece) => piece.location).find(Boolean) || "";
+      if (residueLocation) sourcePiece.location = residueLocation;
       clearInventoryPieceCommitment(sourcePiece);
       changedPieceIds.add(sourcePiece.id);
     }
@@ -20496,6 +20532,10 @@ async function handleApi(req, res, url) {
     return sendJson(res, 401, { error: "unauthorized" });
   }
 
+  if (url.pathname.startsWith("/api/magazzino/")) {
+    if (await magazzinoApi(req, res, url, { store, user: currentUser })) return;
+  }
+
   if (url.pathname === "/api/bootstrap" && req.method === "GET") {
     return sendJson(res, 200, {
       user: sanitizeUser(currentUser),
@@ -22713,6 +22753,39 @@ const provaRotoliApi = createProvaRotoliApi({
   sendJson,
 });
 
+// Pagina «Magazzino» (/magazzino): campate, carico container e spostamenti sui
+// pezzi veri dell'inventario. Campate e registro movimenti in documenti a parte.
+// Vedi lib/magazzino.js. Le POST passano dal lock globale (handleApi).
+const magazzinoDocMemo = new Map();
+const magazzinoDocPath = (key) => join(DATA_DIR, `${key}.json`);
+const magazzinoApi = createMagazzinoApi({
+  async readDoc(key, fallback) {
+    const hit = magazzinoDocMemo.get(key);
+    if (hit && Date.now() - hit.at < 2000) return hit.value;
+    const value = USE_POSTGRES ? await readDatabaseDocument(key, fallback) : await readLocalJson(magazzinoDocPath(key), fallback);
+    magazzinoDocMemo.set(key, { value, at: Date.now() });
+    return value;
+  },
+  async writeDoc(key, value) {
+    if (USE_POSTGRES) await writeDatabaseDocument(key, value);
+    else await writeLocalJson(magazzinoDocPath(key), value);
+    magazzinoDocMemo.set(key, { value, at: Date.now() });
+  },
+  async saveInventory(store, { changed = [], removed = [] }) {
+    await writeJson(STORE_PATH, store);
+    await Promise.all([
+      ...changed.map((piece) => upsertInventoryItemToDb(piece)),
+      ...removed.map((id) => deleteInventoryItemFromDb(id)),
+    ]);
+  },
+  storeRevision: (store) => getStoreRevision(store),
+  makePiece: (base) => normalizeInventoryPieceRecord(base),
+  newId: () => randomUUID(),
+  productKeyOf: (name) => normalizeInventoryProductKey(name),
+  readBody: (req) => readBody(req, { maxBytes: 200_000 }),
+  sendJson,
+});
+
 const server = createServer(async (req, res) => {
   const rawRequestPath = String(req.url || "/").split("?")[0] || "/";
   const url = new URL(req.url || "/", `http://${req.headers.host}`);
@@ -22799,6 +22872,9 @@ const server = createServer(async (req, res) => {
     // (la pagina poi fetch /api/public/track/:token per popolare i dati)
     if (requestedPath === "/prova-rotoli" || requestedPath === "/prova-rotoli/") {
       requestedPath = "/prova-rotoli.html";
+    }
+    if (requestedPath === "/magazzino" || requestedPath === "/magazzino/") {
+      requestedPath = "/magazzino.html";
     }
     if (requestedPath.startsWith("/track/")) {
       requestedPath = "/tracking.html";

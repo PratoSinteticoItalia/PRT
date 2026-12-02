@@ -1,15 +1,15 @@
-import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261201-respiro-pannello-2";
-import { translateItToEn } from "./lib/i18n-en.js?v=20261201-respiro-pannello-2";
-import { createDomTranslator } from "./lib/i18n-dom.js?v=20261201-respiro-pannello-2";
+import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261202-magazzino-campate";
+import { translateItToEn } from "./lib/i18n-en.js?v=20261202-magazzino-campate";
+import { createDomTranslator } from "./lib/i18n-dom.js?v=20261202-magazzino-campate";
 import {
   isOfflineCacheablePath, offlineCacheKey, newClientRef, outboxBackoffMs, classifyReplayError,
   outboxReadyItems, outboxSummary, kvGet, kvSet, kvClear, outboxAdd, outboxAll, outboxPut, outboxDelete,
-} from "./lib/offline-store.js?v=20261201-respiro-pannello-2";
-import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261201-respiro-pannello-2";
-import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261201-respiro-pannello-2";
-import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261201-respiro-pannello-2";
-import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261201-respiro-pannello-2";
-import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261201-respiro-pannello-2';
+} from "./lib/offline-store.js?v=20261202-magazzino-campate";
+import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261202-magazzino-campate";
+import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261202-magazzino-campate";
+import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261202-magazzino-campate";
+import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261202-magazzino-campate";
+import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261202-magazzino-campate';
 // Matematica denaro (residuo, pagamenti, totali) — unica copia in lib/order-money.js,
 // pura e testata (test/order-money.test.js). Vedi Fase 0 hardening.
 import {
@@ -24,9 +24,9 @@ import {
   getOrderNetSubtotal,
   getOpenBalance,
   getCollectedAmount,
-} from "./lib/order-money.js?v=20261201-respiro-pannello-2";
+} from "./lib/order-money.js?v=20261202-magazzino-campate";
 // Derivazione regione dalla città (i clienti lasciano solo la località).
-import { regionForCity } from "./lib/geo.js?v=20261201-respiro-pannello-2";
+import { regionForCity } from "./lib/geo.js?v=20261202-magazzino-campate";
 // "Questo ordine ha ancora bisogno di azione logistica?" — unica copia in
 // lib/shipping-eligibility.js, pura e testata (test/shipping-eligibility.test.js).
 // Estratta per evitare che badge e bacheca tornino a divergere (vedi commento
@@ -45,7 +45,7 @@ import {
   getShippingStageLane,
   orderNeedsShippingAction,
   ddtOrderHasNumber,
-} from "./lib/shipping-eligibility.js?v=20261201-respiro-pannello-2";
+} from "./lib/shipping-eligibility.js?v=20261202-magazzino-campate";
 // Matematica riparto utili pose — unica copia in lib/profit-split.js, pura e
 // testata (test/profit-split.test.js). Vedi nota in cima a quel file.
 import {
@@ -56,7 +56,7 @@ import {
   isProfitSplitExpenseLineBlank,
   addProfitSplitExpenseLine,
   computeProfitSplitScenario as computeProfitSplitScenarioPure,
-} from "./lib/profit-split.js?v=20261201-respiro-pannello-2";
+} from "./lib/profit-split.js?v=20261202-magazzino-campate";
 // Motore di prezzo del preventivo — unica copia PURA e testata in
 // lib/preventivo-pricing.js (test/preventivo-pricing.test.js). Fase 1 della
 // riscrittura nativa del generatore: primitiva IVA unica (applyIva) condivisa tra
@@ -71,14 +71,14 @@ import {
   ACCESSORIES as PREVENTIVO_ACCESSORIES,
   PRODUCTS as PREVENTIVO_PRODUCTS,
   IVA_RATE as PREVENTIVO_IVA_RATE,
-} from "./lib/preventivo-pricing.js?v=20261201-respiro-pannello-2";
-import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261201-respiro-pannello-2";
-import { inventoryStockValue } from "./lib/inventory-value.js?v=20261201-respiro-pannello-2";
-import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261201-respiro-pannello-2";
-import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261201-respiro-pannello-2";
-import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261201-respiro-pannello-2";
-import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261201-respiro-pannello-2";
-import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261201-respiro-pannello-2";
+} from "./lib/preventivo-pricing.js?v=20261202-magazzino-campate";
+import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261202-magazzino-campate";
+import { inventoryStockValue } from "./lib/inventory-value.js?v=20261202-magazzino-campate";
+import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261202-magazzino-campate";
+import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261202-magazzino-campate";
+import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261202-magazzino-campate";
+import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261202-magazzino-campate";
+import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261202-magazzino-campate";
 import {
   DEFAULT_SALES_ASSIGNMENTS,
   getSalesAssignmentOptionLabels,
@@ -86,13 +86,13 @@ import {
   normalizeSalesAssignmentFilterValue,
   normalizeSalesAssignmentKey,
   normalizeSalesAssignmentValue,
-} from "./lib/sales-assignment.js?v=20261201-respiro-pannello-2";
+} from "./lib/sales-assignment.js?v=20261202-magazzino-campate";
 import {
   canAdvanceSurveyStatus,
   describeSurveyForNotification,
   normalizeSurveyRecord,
   SURVEY_STATUS_RANK,
-} from "./lib/surveys.js?v=20261201-respiro-pannello-2";
+} from "./lib/surveys.js?v=20261202-magazzino-campate";
 
 // Prezzi/nome prato editabili + nuovi modelli da Impostazioni → Dati tecnici
 // prodotti: questa è la lista "effettiva" (default + override + modelli
@@ -106,7 +106,7 @@ function getEffectivePreventivoProducts() {
   return mergeCustomProductsPure(applyProductOverridesPure(PREVENTIVO_PRODUCTS, overrides), overrides);
 }
 
-const APP_SHELL_VERSION = "20261201-respiro-pannello-2";
+const APP_SHELL_VERSION = "20261202-magazzino-campate";
 const APP_SHELL_VERSION_STORAGE_KEY = "psi-shell-version";
 const RDF_PORTAL_URL = "https://rdf.spedisci.online/login";
 const crews = ["Alpha", "Beta", "Delta"];
@@ -10251,6 +10251,16 @@ function formatInventoryAllocationMeasure(item = {}) {
   const { width, length, sqm } = inferInventoryPieceDimensions(item);
   if (width && length) return `${formatInventoryNumber(width)} x ${formatInventoryNumber(length)} m · ${formatInventoryNumber(sqm)} mq`;
   return `${units} ${state.lang === "it" ? "u" : "u"}`;
+}
+
+// Campata ed etichetta di un pezzo, dalla pagina Magazzino (/magazzino, dic
+// 2026): in Spedizioni dice subito dove andare a prendere il pezzo.
+function formatInventoryPieceWhere(piece = {}) {
+  const it = state.lang === "it";
+  return [
+    piece?.location ? `${it ? "campata" : "bay"} ${piece.location}` : "",
+    piece?.code || "",
+  ].filter(Boolean).join(" · ");
 }
 
 function getInventorySuggestionForOrder(orderId = "") {
@@ -20594,7 +20604,7 @@ function renderInventoryCard(group) {
               : "";
             return `<div class="inv-single ${tone}">
               <span class="inv-ptype ${tone}">${formatInventoryPieceDisplayTypeShortLabel({ ...item, displayPieceType: pt })}</span>
-              <span class="inv-single-dim">${formatPieceLabel(item)} · ${formatInventoryNumber(item.sqm)} mq</span>
+              <span class="inv-single-dim">${formatPieceLabel(item)} · ${formatInventoryNumber(item.sqm)} mq${formatInventoryPieceWhere(item) ? ` · ${escapeHtml(formatInventoryPieceWhere(item))}` : ""}</span>
               ${stateCell}
               ${canDel ? `<button class="inv-single-del" type="button" data-action="delete-inventory-piece" data-id="${item.id}" title="${state.lang === "it" ? "Rimuovi pezzo" : "Remove piece"}" aria-label="${state.lang === "it" ? "Rimuovi pezzo" : "Remove piece"}">×</button>` : ""}
               ${originLine}
@@ -20907,7 +20917,7 @@ function renderManualRequirementRow(orderId, requirement, entries) {
         <div class="inv-manual-entry-main">
           <span class="inv-manual-entry-kicker">${state.lang === "it" ? "Pezzo magazzino scelto" : "Chosen stock piece"}</span>
           <strong>${escapeHtml(pieceLabel)}</strong>
-          <small>${escapeHtml([pieceTypeLabel, residueLabel].filter(Boolean).join(" · "))}</small>
+          <small>${escapeHtml([pieceTypeLabel, piece ? formatInventoryPieceWhere(piece) : "", residueLabel].filter(Boolean).join(" · "))}</small>
         </div>
         <label class="inv-manual-use-field">
           <span>${state.lang === "it" ? "Da usare" : "Use"}</span>
@@ -20950,7 +20960,8 @@ function renderManualRequirementRow(orderId, requirement, entries) {
                 ? (state.lang === "it" ? "taglio" : "cut")
                 : (state.lang === "it" ? "intero" : "whole");
             const availableAmount = Math.max(0, Number((getManualAllocationPieceCapacity(piece, isMeasured) - toNumber(usage.get(String(piece.id || "")) || 0)).toFixed(2)));
-            return `<option value="${escapeHtml(piece.id)}">${escapeHtml(formatInventoryAllocationMeasure(piece))} · ${escapeHtml(typeLabel)} · ${state.lang === "it" ? "disp." : "available"} ${escapeHtml(formatManualAllocationAmount(availableAmount, isMeasured))}</option>`;
+            const where = formatInventoryPieceWhere(piece);
+            return `<option value="${escapeHtml(piece.id)}">${escapeHtml(formatInventoryAllocationMeasure(piece))} · ${escapeHtml(typeLabel)} · ${state.lang === "it" ? "disp." : "available"} ${escapeHtml(formatManualAllocationAmount(availableAmount, isMeasured))}${where ? ` · ${escapeHtml(where)}` : ""}</option>`;
           }).join("")}
           </select>
         </label>
@@ -20999,7 +21010,7 @@ function renderOrderInventoryAllocationPanel(order) {
       <div class="inventory-allocation-row">
         <div>
           <strong>${escapeHtml(item.product || t("product"))}</strong>
-          <span>${escapeHtml(formatInventoryAllocationMeasure(item))}</span>
+          <span>${escapeHtml([formatInventoryAllocationMeasure(item), formatInventoryPieceWhere(state.inventory.find((piece) => piece.id === item.pieceId))].filter(Boolean).join(" · "))}</span>
           ${item.sourcePieceLabel ? `<em>${escapeHtml(item.sourcePieceLabel)}</em>` : ""}
         </div>
         <small>${escapeHtml(getInventoryAllocationStatusLabel(item.status))}</small>
