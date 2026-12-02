@@ -37,6 +37,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 .chip.qty{font-variant-numeric:tabular-nums;font-weight:600;font-size:13px;background:var(--accent-soft);color:var(--accent)}
 .st-disponibile{background:var(--ok-soft);color:var(--ok)}
 .st-impegnato{background:var(--warn-soft);color:var(--warn)}
+.st-campioni{background:var(--soft);color:var(--muted);border:1px dashed var(--line)}
 .code{font-family:var(--mono);font-weight:600;letter-spacing:.02em}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px;align-items:start}
@@ -152,8 +153,12 @@ a.cand:hover{background:var(--soft)}
 const API = "/api/magazzino";
 const BASE = location.origin + "/magazzino";
 const LOAD_MAX = 1000;
+// Misura minima di vendita 2 × 0,5 m: sotto, il residuo serve per i campioni (non si butta).
+const MIN_SALE_L = 0.5;
+const forSamples = p => p.type==="residuo" && p.l < MIN_SALE_L - 0.001;
+const samplesChip = p => forSamples(p) ? `<span class="chip st-campioni">per campioni</span>` : "";
 const S = { data:null, rev:"", ready:false, slow:false, blocked:0, busy:false, by:new Map(),
-  ui:{ q:{pk:"", l:""}, panel:"", panelFor:"", put:{from:"", pk:""}, putN:{}, move:{n:"", to:""}, fix:{}, scrap:{reason:"Troppo piccolo", confirm:false},
+  ui:{ q:{pk:"", l:""}, panel:"", panelFor:"", put:{from:"", pk:""}, putN:{}, move:{n:"", to:""}, fix:{}, scrap:{reason:"Usato per campioni", confirm:false},
        load:null, loadConfirm:false, loadErr:"", gen:{shelf:"A", from:"1", to:"4", levels:"3"}, one:{id:"", name:""}, edit:"", editVal:{}, removeAsk:"",
        lab:{set:"tutte", start:"1"}, focus:"" } };
 
@@ -296,7 +301,7 @@ const productList = () => { const m = new Map(); pieces().forEach(p => m.set(p.p
 const logFor = test => (S.data ? S.data.log : []).filter(test).slice().reverse();
 function histPanel(entries, title="Movimenti"){
   const xs = entries.slice(0, 25);
-  return `<section class="panel"><h2>${esc(title)}</h2><ul class="hist">${xs.map(e=>`<li><time>${esc(stamp(e.at))}</time><span>${esc(e.text)}${e.byName?`<div class="who">${esc(e.byName)}</div>`:""}</span></li>`).join("") || `<li><span class="muted">Nessun movimento registrato qui.</span></li>`}</ul></section>`;
+  return `<section class="panel"><h2>${esc(title)}</h2><ul class="hist">${xs.map(e=>`<li><time>${esc(stamp(e.at))}</time><span>${esc(e.text)}${e.byName?`<div class="who">${esc(e.byName)}</div>`:""}</span></li>`).join("") || `<li><span class="muted" style="grid-column:1 / -1">Nessun movimento registrato qui.</span></li>`}</ul></section>`;
 }
 const moveOpts = (exclude, sel) => `<option value="">Scegli dove…</option>` + placeIds().filter(id=>id!==exclude).map(id=>`<option value="${esc(id)}" ${id===sel?"selected":""}>${esc(id)}${bayById(id)&&bayDesc(bayById(id))?` · ${esc(bayDesc(bayById(id)))}`:""}</option>`).join("") + (exclude!=="" ? `<option value="__none" ${sel==="__none"?"selected":""}>Senza campata</option>` : "");
 
@@ -339,14 +344,15 @@ function bayCard(id){
 function viewHome(){
   const ps = pieces();
   const whole = ps.filter(p=>p.type==="intero" && p.state==="disponibile").length;
-  const res = ps.filter(p=>p.type==="residuo" && p.state==="disponibile").length;
+  const res = ps.filter(p=>p.type==="residuo" && p.state==="disponibile" && !forSamples(p)).length;
+  const small = ps.filter(p=>p.state==="disponibile" && forSamples(p)).length;
   const loose = ps.filter(p=>!p.loc).length;
   let html = "";
   if (!bays().length) html += `<div class="note"><b>Per iniziare:</b> crea le campate in <a href="#campate">Impostazioni</a>, stampa le loro etichette e attaccale ai montanti ad altezza occhi. Poi vai campata per campata, inquadra l'etichetta e usa «Metti qui» per dire cosa c'è.</div>`;
   else if (loose) html += `<div class="note warn">${pl(loose,"pezzo","pezzi")} ${loose===1?"non ha":"non hanno"} ancora una campata. Inquadra l'etichetta di una campata e usa «Metti qui».</div>`;
   html += `<div class="kpis">
     <div class="kpi"><b>${whole}</b><span>bobine intere disponibili</span></div>
-    <div class="kpi"><b>${res}</b><span>residui disponibili</span></div>
+    <div class="kpi"><b>${res}</b><span>residui disponibili${small?` · ${small} per campioni`:""}</span></div>
     <a class="kpi" href="#senza"><b>${loose}</b><span>senza campata</span></a>
     <a class="kpi" href="#campate"><b>${bays().length}</b><span>campate</span></a></div>`;
   const ids = placeIds();
@@ -368,10 +374,10 @@ function searchResults(){
   if (!q.pk) return none("Vedi in quali campate sono le bobine intere e i residui, dal residuo più corto che basta.");
   const ok = p => p.pk===q.pk && p.state==="disponibile" && (!(L>0) || p.l >= L-0.001);
   const left = p => L>0 ? (p.l-L<0.05 ? `<span class="small" style="color:var(--ok)">misura esatta</span>` : `<span class="small muted">avanza ${f(p.l-L)} m</span>`) : "";
-  const res = pieces().filter(p=>p.type==="residuo" && ok(p)).sort((a,b)=>a.l-b.l);
+  const res = pieces().filter(p=>p.type==="residuo" && ok(p)).sort((a,b)=>forSamples(a)-forSamples(b) || a.l-b.l);
   const whole = groupsOf(pieces().filter(p=>p.type==="intero" && ok(p)));
   if (!res.length && !whole.length) return none(L>0 ? "Niente di abbastanza lungo disponibile." : "Niente disponibile di questo modello.");
-  return `${res.length?`<h3>Residui</h3>`:""}${res.map(p=>`<a class="cand" href="${hashOf("p-"+p.id)}"><div><span class="dims">${dims(p)}</span>${p.code?` <span class="code small">${esc(p.code)}</span>`:""}<div class="meta">residuo · ${esc(placeName(p.loc))}</div></div>${left(p)}</a>`).join("")}
+  return `${res.length?`<h3>Residui</h3>`:""}${res.map(p=>`<a class="cand" href="${hashOf("p-"+p.id)}"><div><span class="dims">${dims(p)}</span>${p.code?` <span class="code small">${esc(p.code)}</span>`:""}<div class="meta">residuo · ${esc(placeName(p.loc))}</div></div>${forSamples(p) ? samplesChip(p) : left(p)}</a>`).join("")}
     ${whole.length?`<h3>Bobine intere</h3>`:""}${whole.map(g=>`<a class="cand" href="${hashOf("g-"+g.key)}"><div><span class="dims">${dims(g)}</span><div class="meta">${esc(placeName(g.loc))}</div></div><span class="chip qty">× ${g.disp.length}</span></a>`).join("")}`;
 }
 
@@ -381,7 +387,7 @@ function groupRow(g){
   return `<a class="item" href="${hashOf("g-"+g.key)}"><span class="chip qty" style="justify-self:start">× ${g.disp.length}</span><span><span class="dims">${esc(g.product)}</span><div class="meta">${dims(g)} · bobina intera${esc(imp)}</div></span><span class="right muted">›</span></a>`;
 }
 function pieceRow(p, showLoc){
-  return `<a class="item" href="${hashOf("p-"+p.id)}"><span class="${p.code?"code":"chip"}" style="justify-self:start">${p.code?esc(p.code):(p.type==="taglio"?"taglio":"residuo")}</span><span><span class="dims">${dims(p)}</span> <span class="meta">· ${sqm(p)}</span><div class="meta">${esc(p.product)}${showLoc?` · ${esc(placeName(p.loc))}`:""}</div></span><span class="right">${pill(p)}</span></a>`;
+  return `<a class="item" href="${hashOf("p-"+p.id)}"><span class="${p.code?"code":"chip"}" style="justify-self:start">${p.code?esc(p.code):(p.type==="taglio"?"taglio":"residuo")}</span><span><span class="dims">${dims(p)}</span> <span class="meta">· ${sqm(p)}</span><div class="meta">${esc(p.product)}${showLoc?` · ${esc(placeName(p.loc))}`:""}</div></span><span class="right">${pill(p)}${samplesChip(p)}</span></a>`;
 }
 function viewBay(id){
   const b = bayById(id), ps = pieces().filter(p=>p.loc===id);
@@ -453,10 +459,11 @@ function viewPiece(id){
   <div class="grid2b"><section class="panel">
     <div class="sub">${esc(typeName(p))} · ${esc(p.product)}</div>
     <div class="big">${dims(p)}</div>
-    <p>${pill(p)} <span class="chip">${sqm(p)}</span>${p.code?` <span class="chip code">${esc(p.code)}</span>`:""}</p>
+    <p>${pill(p)} <span class="chip">${sqm(p)}</span>${p.code?` <span class="chip code">${esc(p.code)}</span>`:""} ${samplesChip(p)}</p>
+    ${forSamples(p) && free ? `<p class="small muted">Sotto la misura minima di vendita (2 × 0,5 m): serve per i campioni. Quando lo usi, «Togli» → «Usato per campioni».</p>` : ""}
     <div class="small muted">Campata: <a href="${placeHash(p.loc)}" style="color:inherit">${esc(placeName(p.loc))}</a> · in magazzino dal ${esc(day(p.at))}${p.note?`<br>${esc(p.note)}`:""}</div>
     ${!free ? `<p class="small muted">Impegnato${p.order?` per l'ordine #${esc(p.order)}`:""}: taglio, misura e uscita si gestiscono da Spedizioni. Qui puoi solo dire dove si trova.</p>` : ""}
-    <div class="actions">${pbtn("move","Sposta")}${free?pbtn("fix","Correggi misura"):""}${free && p.type==="residuo"?pbtn("scrap","Scarta"):""}</div>
+    <div class="actions">${pbtn("move","Sposta")}${free?pbtn("fix","Correggi misura"):""}${free && p.type==="residuo"?pbtn("scrap","Togli"):""}</div>
     ${open==="move" ? `<div class="form"><div class="row"><label class="f">Dove<select id="mv-to" data-in="move.to">${moveOpts(p.loc, mv.to)}</select></label><button class="primary" data-act="move-piece" ${S.busy?"disabled":""}>Sposta</button></div></div>` : ""}
     ${open==="fix" ? `<div class="form"><div class="row">
         <label class="f">Larghezza (m)<input id="fix-w" inputmode="decimal" data-in="fix.w" value="${esc(fx.w ?? f(p.w))}"></label>
@@ -464,9 +471,9 @@ function viewPiece(id){
         <label class="f">Perché (facoltativo)<input id="fix-why" data-in="fix.why" value="${esc(fx.why||"")}" placeholder="es. rimisurato col metro"></label>
         ${wNew>0 && lNew>0 ? `<div class="calc">${dims(p)} → ${f(wNew)} × ${f(lNew)} m · ${f(wNew*lNew)} mq</div>` : `<div class="calc bad">Scrivi larghezza e lunghezza.</div>`}
         <div class="row"><button class="primary" data-act="fix-save" ${S.busy?"disabled":""}>Salva la misura</button></div></div>` : ""}
-    ${open==="scrap" ? `<div class="form"><div class="chips">${["Troppo piccolo","Rovinato","Altro"].map(r=>`<button class="${sc.reason===r?"sel":""}" data-act="scrap-reason" data-v="${r}">${r}</button>`).join("")}</div>
-        ${sc.confirm ? `<div class="calc warn">Il residuo esce dall'inventario e non si recupera. Confermi?</div><div class="row"><button class="danger" data-act="scrap-save" ${S.busy?"disabled":""}>Sì, scarta</button><button data-act="scrap-no">No</button></div>`
-          : `<div class="row"><button class="danger" data-act="scrap-ask">Scarta questo residuo</button></div>`}</div>` : ""}
+    ${open==="scrap" ? `<div class="form"><div class="chips">${["Usato per campioni","Rovinato","Altro"].map(r=>`<button class="${sc.reason===r?"sel":""}" data-act="scrap-reason" data-v="${r}">${r}</button>`).join("")}</div>
+        ${sc.confirm ? `<div class="calc warn">Il residuo esce dall'inventario${sc.reason==="Usato per campioni"?" (va nei campioni)":""}. Confermi?</div><div class="row"><button class="danger" data-act="scrap-save" ${S.busy?"disabled":""}>Sì, togli</button><button data-act="scrap-no">No</button></div>`
+          : `<div class="row"><button class="danger" data-act="scrap-ask">Togli questo residuo</button></div>`}</div>` : ""}
   </section>
   ${histPanel(logFor(e=>Array.isArray(e.ids) && e.ids.includes(p.id)), "Storico")}</div>`;
 }
@@ -642,7 +649,7 @@ document.addEventListener("input", ev => {
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act]"); if (!b || b.disabled) return;
   const act = b.dataset.act, v = b.dataset.v, r = route();
-  if (act==="panel") { S.ui.panel = (S.ui.panel===v && S.ui.panelFor===r) ? "" : v; S.ui.panelFor = r; S.ui.move = {n:"", to:""}; S.ui.fix = {}; S.ui.scrap = {reason:"Troppo piccolo", confirm:false}; S.ui.focus = {gmove:"mv-n", fix:"fix-l"}[v] || ""; render(); return; }
+  if (act==="panel") { S.ui.panel = (S.ui.panel===v && S.ui.panelFor===r) ? "" : v; S.ui.panelFor = r; S.ui.move = {n:"", to:""}; S.ui.fix = {}; S.ui.scrap = {reason:"Usato per campioni", confirm:false}; S.ui.focus = {gmove:"mv-n", fix:"fix-l"}[v] || ""; render(); return; }
   if (act==="put-from") { S.ui.put.from = v; render(); return; }
   if (act==="put-all") { const g = groupByKey(b.dataset.k); if (g) S.ui.putN[g.key] = String(g.disp.length); render(); return; }
   if (act==="put-group") {

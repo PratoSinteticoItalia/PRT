@@ -137,10 +137,15 @@ test("misura corretta e scarto: solo pezzi disponibili, scarto solo per i residu
   assert.equal(applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "fix", id: "r", length: 7 }, user }).error, "same_measure");
   assert.equal(applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "fix", id: "i", length: 3 }, user }).error, "piece_committed");
 
-  const scrapped = applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "scrap", id: "r", reason: "Troppo piccolo" }, user });
+  const scrapped = applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "scrap", id: "r", reason: "Rovinato" }, user });
   assert.deepEqual(scrapped.removed, ["r"]);
   assert.equal(scrapped.inventory.length, 2);
-  assert.match(scrapped.log[0].text, /troppo piccolo · era in A1-1/);
+  assert.match(scrapped.log[0].text, /^Tolto residuo Tasso 40 mm 2 × 7 m: rovinato · era in A1-1$/);
+  assert.equal(scrapped.message, "Residuo tolto dal magazzino.");
+  const samples = applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "scrap", id: "r", reason: "Usato per campioni" }, user });
+  assert.equal(samples.log[0].kind, "campioni");
+  assert.equal(samples.log[0].text, "Usato per campioni: residuo Tasso 40 mm 2 × 7 m · era in A1-1");
+  assert.equal(samples.message, "Residuo usato per campioni.");
   assert.equal(applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "scrap", id: "a" }, user }).error, "not_a_residue");
   assert.equal(applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "scrap", id: "i" }, user }).error, "piece_committed");
   assert.equal(applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "boh" }, user }).error, "invalid_op");
