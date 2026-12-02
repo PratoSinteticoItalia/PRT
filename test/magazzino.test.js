@@ -8,9 +8,11 @@ import {
   canonicalProducts,
   createMagazzinoApi,
   isMagazzinoPiece,
+  magazzinoPieceType,
   normalizeBayId,
   normalizeMagazzinoBays,
 } from "../lib/magazzino.js";
+import { isForSamples, magazzinoTabOf } from "../lib/magazzino-view.js";
 
 let seq = 0;
 const makePiece = (base) => ({ id: `n${++seq}`, sqm: base.width * base.length, ...base });
@@ -299,4 +301,29 @@ test("taglio da una bobina intera senza etichetta: il residuo nasce senza codice
   assert.equal(residue.location, "A1-2");
   assert.equal(residue.length, 12);
   assert.ok(store.inventory.every((piece) => piece.code === ""));
+});
+
+test("bobina intera o residuo: stessa regola del gestionale", () => {
+  assert.equal(magazzinoPieceType(roll("a")), "intero");
+  assert.equal(magazzinoPieceType(roll("b", { length: 40 })), "intero");
+  // pezzo vecchio segnato «intero» ma corto: è un residuo (o un taglio se impegnato)
+  assert.equal(magazzinoPieceType(roll("c", { length: 12 })), "residuo");
+  assert.equal(magazzinoPieceType(roll("d", { length: 12, pieceState: "impegnato" })), "taglio");
+  assert.equal(magazzinoPieceType(roll("e", { length: 25, pieceType: "residuo" })), "residuo");
+  const state = buildMagazzinoState({ inventory: [roll("c", { length: 12 })], baysDoc: { bays: BAYS }, logDoc: {} });
+  assert.equal(state.pieces[0].type, "residuo");
+  // e quindi si può togliere (prima diceva «si tolgono solo i residui»)
+  const out = applyMagazzinoOp({ inventory: [roll("c", { length: 12 })], bays: normalizeMagazzinoBays({ bays: BAYS }), body: { op: "scrap", id: "c", reason: "Usato per campioni" }, user, makePiece, newId: () => "x" });
+  assert.deepEqual(out.removed, ["c"]);
+});
+
+test("schede di Inventario e residui per campioni", () => {
+  assert.equal(magazzinoTabOf("home"), "campate");
+  assert.equal(magazzinoTabOf("c-A1-1"), "campate");
+  assert.equal(magazzinoTabOf("p-123"), "campate");
+  assert.equal(magazzinoTabOf("carico"), "carico");
+  assert.equal(magazzinoTabOf("campate"), "etichette");
+  assert.equal(isForSamples("residuo", 0.3), true);
+  assert.equal(isForSamples("residuo", 0.5), false);
+  assert.equal(isForSamples("intero", 0.3), false);
 });

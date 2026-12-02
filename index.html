@@ -19,8 +19,8 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;800&family=JetBrains+Mono:wght@400&display=swap"
       rel="stylesheet"
     />
-    <link rel="preload" href="./styles.css?v=20261202-magazzino-campate" as="style" />
-    <link rel="stylesheet" href="./styles.css?v=20261202-magazzino-campate" />
+    <link rel="preload" href="./styles.css?v=20261202-magazzino-schede" as="style" />
+    <link rel="stylesheet" href="./styles.css?v=20261202-magazzino-schede" />
   </head>
   <body>
     <div id="shell-launch" class="shell-launch" aria-hidden="true">
@@ -1148,15 +1148,27 @@
             </div>
             <div class="inline-actions">
               <a class="btn" id="warehouse-suppliers-button" href="#supplier-prices" data-action="open-dashboard-view" data-view="supplier-prices">Fornitori</a>
-              <a class="btn" id="warehouse-bays-button" href="/magazzino" target="_blank" rel="noopener" title="Campate, carico container e posizione delle bobine">Magazzino ↗</a>
               <button class="btn" id="warehouse-export-btn" type="button" title="Esporta CSV inventario">↓ CSV</button>
               <button class="btn primary" id="inventory-jump-button" type="button">+ Carica giacenza</button>
             </div>
           </div>
 
+          <!-- Schede di Inventario (dic 2026): le giacenze di sempre più il
+               Magazzino (campate, carico container, etichette), che prima era
+               la pagina separata /magazzino. Contenuto delle ultime tre in
+               #warehouse-mz, disegnato da lib/magazzino-view.js. -->
+          <nav class="wh-tabs" id="warehouse-tabs" aria-label="Sezioni di Inventario">
+            <button type="button" class="wh-tab is-active" data-warehouse-tab="giacenze" aria-pressed="true">Giacenze</button>
+            <button type="button" class="wh-tab" data-warehouse-tab="campate" aria-pressed="false">Campate</button>
+            <button type="button" class="wh-tab" data-warehouse-tab="carico" aria-pressed="false">Carico container</button>
+            <button type="button" class="wh-tab" data-warehouse-tab="etichette" aria-pressed="false">Campate ed etichette</button>
+          </nav>
+
+          <div id="warehouse-mz" class="mz" hidden></div>
+
           <div id="warehouse-kpi-strip" class="inv-kpi-strip"></div>
 
-          <div class="view-toolbar">
+          <div class="view-toolbar" id="warehouse-toolbar">
             <label class="field toolbar-input view-search-field">
               <span class="hidden">Cerca giacenze</span>
               <input id="warehouse-search" class="text-input view-search-input" placeholder="Cerca prodotto, misura o residuo" />
@@ -2855,7 +2867,7 @@
     </dialog>
 
     <script src="./shipping-tariffs.js"></script>
-    <script src="./vendor/signature_pad.umd.min.js?v=20261202-magazzino-campate" defer></script>
-    <script src="./app.js?v=20261202-magazzino-campate" type="module"></script>
+    <script src="./vendor/signature_pad.umd.min.js?v=20261202-magazzino-schede" defer></script>
+    <script src="./app.js?v=20261202-magazzino-schede" type="module"></script>
   </body>
 </html>

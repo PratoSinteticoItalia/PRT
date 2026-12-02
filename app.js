@@ -1,15 +1,15 @@
-import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261202-magazzino-campate";
-import { translateItToEn } from "./lib/i18n-en.js?v=20261202-magazzino-campate";
-import { createDomTranslator } from "./lib/i18n-dom.js?v=20261202-magazzino-campate";
+import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261202-magazzino-schede";
+import { translateItToEn } from "./lib/i18n-en.js?v=20261202-magazzino-schede";
+import { createDomTranslator } from "./lib/i18n-dom.js?v=20261202-magazzino-schede";
 import {
   isOfflineCacheablePath, offlineCacheKey, newClientRef, outboxBackoffMs, classifyReplayError,
   outboxReadyItems, outboxSummary, kvGet, kvSet, kvClear, outboxAdd, outboxAll, outboxPut, outboxDelete,
-} from "./lib/offline-store.js?v=20261202-magazzino-campate";
-import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261202-magazzino-campate";
-import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261202-magazzino-campate";
-import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261202-magazzino-campate";
-import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261202-magazzino-campate";
-import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261202-magazzino-campate';
+} from "./lib/offline-store.js?v=20261202-magazzino-schede";
+import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261202-magazzino-schede";
+import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261202-magazzino-schede";
+import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261202-magazzino-schede";
+import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261202-magazzino-schede";
+import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261202-magazzino-schede';
 // Matematica denaro (residuo, pagamenti, totali) — unica copia in lib/order-money.js,
 // pura e testata (test/order-money.test.js). Vedi Fase 0 hardening.
 import {
@@ -24,9 +24,9 @@ import {
   getOrderNetSubtotal,
   getOpenBalance,
   getCollectedAmount,
-} from "./lib/order-money.js?v=20261202-magazzino-campate";
+} from "./lib/order-money.js?v=20261202-magazzino-schede";
 // Derivazione regione dalla città (i clienti lasciano solo la località).
-import { regionForCity } from "./lib/geo.js?v=20261202-magazzino-campate";
+import { regionForCity } from "./lib/geo.js?v=20261202-magazzino-schede";
 // "Questo ordine ha ancora bisogno di azione logistica?" — unica copia in
 // lib/shipping-eligibility.js, pura e testata (test/shipping-eligibility.test.js).
 // Estratta per evitare che badge e bacheca tornino a divergere (vedi commento
@@ -45,7 +45,7 @@ import {
   getShippingStageLane,
   orderNeedsShippingAction,
   ddtOrderHasNumber,
-} from "./lib/shipping-eligibility.js?v=20261202-magazzino-campate";
+} from "./lib/shipping-eligibility.js?v=20261202-magazzino-schede";
 // Matematica riparto utili pose — unica copia in lib/profit-split.js, pura e
 // testata (test/profit-split.test.js). Vedi nota in cima a quel file.
 import {
@@ -56,7 +56,7 @@ import {
   isProfitSplitExpenseLineBlank,
   addProfitSplitExpenseLine,
   computeProfitSplitScenario as computeProfitSplitScenarioPure,
-} from "./lib/profit-split.js?v=20261202-magazzino-campate";
+} from "./lib/profit-split.js?v=20261202-magazzino-schede";
 // Motore di prezzo del preventivo — unica copia PURA e testata in
 // lib/preventivo-pricing.js (test/preventivo-pricing.test.js). Fase 1 della
 // riscrittura nativa del generatore: primitiva IVA unica (applyIva) condivisa tra
@@ -71,14 +71,15 @@ import {
   ACCESSORIES as PREVENTIVO_ACCESSORIES,
   PRODUCTS as PREVENTIVO_PRODUCTS,
   IVA_RATE as PREVENTIVO_IVA_RATE,
-} from "./lib/preventivo-pricing.js?v=20261202-magazzino-campate";
-import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261202-magazzino-campate";
-import { inventoryStockValue } from "./lib/inventory-value.js?v=20261202-magazzino-campate";
-import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261202-magazzino-campate";
-import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261202-magazzino-campate";
-import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261202-magazzino-campate";
-import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261202-magazzino-campate";
-import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261202-magazzino-campate";
+} from "./lib/preventivo-pricing.js?v=20261202-magazzino-schede";
+import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261202-magazzino-schede";
+import { inventoryStockValue } from "./lib/inventory-value.js?v=20261202-magazzino-schede";
+import { createMagazzinoView, magazzinoTabOf, isForSamples } from "./lib/magazzino-view.js?v=20261202-magazzino-schede";
+import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261202-magazzino-schede";
+import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261202-magazzino-schede";
+import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261202-magazzino-schede";
+import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261202-magazzino-schede";
+import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261202-magazzino-schede";
 import {
   DEFAULT_SALES_ASSIGNMENTS,
   getSalesAssignmentOptionLabels,
@@ -86,13 +87,13 @@ import {
   normalizeSalesAssignmentFilterValue,
   normalizeSalesAssignmentKey,
   normalizeSalesAssignmentValue,
-} from "./lib/sales-assignment.js?v=20261202-magazzino-campate";
+} from "./lib/sales-assignment.js?v=20261202-magazzino-schede";
 import {
   canAdvanceSurveyStatus,
   describeSurveyForNotification,
   normalizeSurveyRecord,
   SURVEY_STATUS_RANK,
-} from "./lib/surveys.js?v=20261202-magazzino-campate";
+} from "./lib/surveys.js?v=20261202-magazzino-schede";
 
 // Prezzi/nome prato editabili + nuovi modelli da Impostazioni → Dati tecnici
 // prodotti: questa è la lista "effettiva" (default + override + modelli
@@ -106,7 +107,7 @@ function getEffectivePreventivoProducts() {
   return mergeCustomProductsPure(applyProductOverridesPure(PREVENTIVO_PRODUCTS, overrides), overrides);
 }
 
-const APP_SHELL_VERSION = "20261202-magazzino-campate";
+const APP_SHELL_VERSION = "20261202-magazzino-schede";
 const APP_SHELL_VERSION_STORAGE_KEY = "psi-shell-version";
 const RDF_PORTAL_URL = "https://rdf.spedisci.online/login";
 const crews = ["Alpha", "Beta", "Delta"];
@@ -1250,6 +1251,8 @@ function readLaunchParams() {
   return {
     requestedView,
     usePlannerPrefill: plannerFlag === "1" || plannerFlag === "true" || plannerFlag === "garden-planner",
+    // Etichette QR delle campate: /magazzino#c-A1-1 → /?view=warehouse&mz=c-A1-1
+    magazzinoRoute: String(params.get("mz") || "").trim().slice(0, 200),
   };
 }
 
@@ -1278,7 +1281,7 @@ let launchParamsApplied = false;
 function clearHandledLaunchParams() {
   const url = new URL(window.location.href);
   let changed = false;
-  ["view", "planner", "prefill"].forEach((key) => {
+  ["view", "planner", "prefill", "mz"].forEach((key) => {
     if (url.searchParams.has(key)) {
       url.searchParams.delete(key);
       changed = true;
@@ -1307,6 +1310,11 @@ const state = {
   selectedSurveyId: "",
   // Inventario master-detail: prodotto aperto nel pannello di destra.
   selectedInventoryProduct: "",
+  // Schede di Inventario: giacenze | campate | carico | etichette (lib/magazzino-view.js).
+  warehouseTab: "giacenze",
+  magazzinoRoute: "home",
+  magazzinoPendingRoute: "",
+  magazzinoBack: null,
   surveyFilter: "all",
   // Picker "collega richiesta CRM" nel form sopralluogo — mirror di
   // communicationsPendingOrderRef/communicationsOrderPickerOpen.
@@ -1576,6 +1584,7 @@ const inventoryPendingOps = new Set();
 // Prodotti con la lista "pezzi singoli" espansa: persiste tra i re-render così la
 // sezione non si richiude ad ogni eliminazione. Popolato dall'evento toggle.
 const inventorySinglesOpen = new Set();
+let magazzinoView = null; // modulo Magazzino nelle schede di Inventario (getMagazzinoView)
 // Pezzi appena eliminati (id → scadenza). Un reload in background (es. /api/session
 // o SSE) potrebbe ricaricare uno snapshot ancora con il pezzo → lo filtriamo per
 // qualche secondo così non "torna indietro". Vedi filterRecentlyDeletedInventory.
@@ -20337,65 +20346,6 @@ async function removeSalesContentAttachment(contentId, attachmentIndex, attachme
   }
 }
 
-// Raggruppa i pezzi misurati identici (stesso tipo + dimensioni) con i conteggi
-// per stato. Evita di elencare 40 rotoli uguali uno per uno (grandi giacenze).
-function groupInventoryPiecesForDisplay(pieces = []) {
-  const map = new Map();
-  const sourceCutCounts = new Map();
-  pieces.forEach((p) => {
-    const state = getInventoryPieceState(p);
-    if (state === "evaso") return; // non mostrare gli scaricati
-    const type = getInventoryPieceDisplayType(p); // "intero" | "taglio" | "residuo"
-    const w = Number(p.width || 0);
-    const l = Number(p.length || 0);
-    const key = `${type}|${w}|${l}`;
-    const g = map.get(key) || {
-      type, width: w, length: l, sqm: toNumber(p.sqm),
-      disp: 0, imp: 0, dispIds: [], impIds: [], sourceRootIds: new Set(),
-    };
-    const units = Math.max(1, Number(p.units || 1));
-    if (state === "disponibile") { g.disp += units; g.dispIds.push(p.id); }
-    else if (state === "impegnato") { g.imp += units; g.impIds.push(p.id); }
-    if (type === "taglio") {
-      const sourceRootId = String(p.parentPieceId || p.residueFromPieceId || p.id || "");
-      if (sourceRootId) {
-        g.sourceRootIds.add(sourceRootId);
-        sourceCutCounts.set(sourceRootId, toNumber(sourceCutCounts.get(sourceRootId) || 0) + units);
-      }
-    }
-    map.set(key, g);
-  });
-  const all = [...map.values()];
-  // Collega ogni gruppo "taglio" (il pezzo impegnato ritagliato da un rotolo
-  // intero — vedi applyInventoryCommitment in server.js) al residuo che quel
-  // taglio ha generato, tramite residueFromPieceId che punta all'id del pezzo
-  // taglio stesso. Senza questo, "tagliato 12,5m" e "residuo 12,5m disponibile"
-  // finiscono in due sezioni separate (Rotoli interi / Residui) senza nessun
-  // segnale che sono la stessa operazione — è il motivo per cui un taglio
-  // sembra "far sparire" i metri invece di lasciare un resto utilizzabile.
-  const residuoPieces = pieces.filter((p) => (
-    getInventoryPieceDisplayType(p) === "residuo" && getInventoryPieceState(p) !== "evaso"
-  ));
-  all.forEach((g) => {
-    if (g.type !== "taglio") return;
-    const sourceIds = new Set([...(g.sourceRootIds || []), ...g.dispIds, ...g.impIds]);
-    const linked = residuoPieces.filter((r) => {
-      const residueSourceIds = [r.residueFromPieceId, r.parentPieceId].map((id) => String(id || "")).filter(Boolean);
-      return residueSourceIds.some((id) => sourceIds.has(id));
-    });
-    if (!linked.length) return;
-    g.pairedResidueSqm = Number(linked.reduce((sum, r) => sum + toNumber(r.sqm || 0), 0).toFixed(2));
-    g.pairedResidueAvailable = linked.filter((r) => getInventoryPieceState(r) === "disponibile").length;
-    g.pairedResidueCount = linked.length;
-    g.pairedSourceCutCount = [...(g.sourceRootIds || [])]
-      .reduce((sum, id) => sum + toNumber(sourceCutCounts.get(id) || 0), 0);
-  });
-  return {
-    rolls: all.filter((g) => g.type !== "residuo").sort((a, b) => b.sqm - a.sqm),
-    residues: all.filter((g) => g.type === "residuo").sort((a, b) => b.sqm - a.sqm),
-  };
-}
-
 // Ordine per cui un pezzo di magazzino è impegnato. Prima prova il link diretto
 // (committedOrderId sul pezzo), poi la RICERCA INVERSA: il pezzo non porta l'id
 // dell'ordine, ma l'ordine ha un'allocazione con sourcePieceId = piece.id (è così
@@ -20420,6 +20370,123 @@ function getPieceCommittedOrder(piece) {
   if (!oid) return null;
   const num = String((order ? getOrderNumber(order) : piece.committedOrderNumber) || "").replace(/^#/, "");
   return { orderId: oid, num, name: order ? composeClientName(order) : "" };
+}
+
+// Dettaglio di un prato sullo schema del Magazzino (dic 2026): bobine intere
+// contate per misura e campata, residui uno per uno (codice, campata, «per
+// campioni», da quale taglio vengono), tagli impegnati con l'ordine. Un clic
+// apre la campata o il pezzo nella scheda Campate (Sposta, Correggi, Togli).
+function renderInventoryPlaces(group) {
+  const it = state.lang === "it";
+  const product = String(group.product || "");
+  const rows = group.pieces
+    .filter((piece) => getInventoryPieceState(piece) !== "evaso")
+    .map((piece) => {
+      const { width, length, sqm } = inferInventoryPieceDimensions(piece);
+      return {
+        piece,
+        type: getInventoryPieceDisplayType(piece),
+        st: getInventoryPieceState(piece),
+        w: width,
+        l: length,
+        sqm,
+        units: Math.max(1, Math.round(toNumber(piece.units) || 1)),
+        loc: String(piece.location || ""),
+      };
+    });
+  if (!rows.length) return "";
+  const dim = (r) => `${formatInventoryNumber(r.w)} × ${formatInventoryNumber(r.l)} m`;
+  const where = (loc) => (loc
+    ? `<span class="ivp-where">${it ? "campata" : "bay"} <b>${escapeHtml(loc)}</b></span>`
+    : `<span class="ivp-where is-loose">${it ? "senza campata" : "no bay"}</span>`);
+  const placeRoute = (loc) => (loc ? `c-${loc}` : "senza");
+  const openAttrs = (route) => `data-action="open-magazzino" data-route="${escapeAttr(route)}" data-product="${escapeAttr(product)}"`;
+  const orderNum = (order) => (order?.num ? `#${escapeHtml(order.num)}` : (it ? "ordine" : "order"));
+  const head = (title, count) => `<h4 class="ivp-h">${title}<span>${count}</span></h4>`;
+
+  // Bobine intere: una riga per misura e campata, col numero.
+  const wholeMap = new Map();
+  rows.filter((r) => r.type === "intero").forEach((r) => {
+    const key = `${r.w}|${r.l}|${r.loc}`;
+    const g = wholeMap.get(key) || { w: r.w, l: r.l, sqm: r.sqm, loc: r.loc, disp: 0, imp: 0, orders: new Set() };
+    if (r.st === "impegnato") {
+      g.imp += r.units;
+      const order = getPieceCommittedOrder(r.piece);
+      if (order?.num) g.orders.add(order.num);
+    } else {
+      g.disp += r.units;
+    }
+    wholeMap.set(key, g);
+  });
+  const wholes = [...wholeMap.values()].sort((a, b) => b.l - a.l || a.loc.localeCompare(b.loc, "it", { numeric: true }));
+  const wholeCount = wholes.reduce((sum, g) => sum + g.disp + g.imp, 0);
+  const wholesHtml = wholes.length
+    ? `<section class="ivp-sec">${head(it ? "Bobine intere" : "Whole rolls", wholeCount)}
+        ${wholes.map((g) => `<button type="button" class="ivp-row" ${openAttrs(placeRoute(g.loc))}>
+          <span class="ivp-qty">× ${g.disp}</span>
+          <span class="ivp-main"><strong>${dim(g)}</strong><small>${formatInventoryNumber(g.sqm)} mq ${it ? "cad." : "each"}</small></span>
+          ${where(g.loc)}
+          <span class="ivp-state">${g.imp ? `<span class="ivp-chip is-imp">${g.imp} ${it ? (g.imp === 1 ? "impegnata" : "impegnate") : "committed"}${g.orders.size ? ` ${[...g.orders].map((num) => `#${escapeHtml(num)}`).join(", ")}` : ""}</span>` : ""}</span>
+        </button>`).join("")}
+      </section>`
+    : "";
+
+  // Residui: uno per riga. Prima i vendibili, poi gli impegnati, in fondo quelli per campioni.
+  const residues = rows.filter((r) => r.type === "residuo").sort((a, b) => {
+    const rank = (r) => (isForSamples("residuo", r.l) ? 2 : r.st === "impegnato" ? 1 : 0);
+    return rank(a) - rank(b) || b.sqm - a.sqm;
+  });
+  const residuesHtml = residues.length
+    ? `<section class="ivp-sec">${head(it ? "Residui" : "Offcuts", residues.length)}
+        ${residues.map((r) => {
+          const samples = isForSamples("residuo", r.l);
+          const committed = r.st === "impegnato" ? getPieceCommittedOrder(r.piece) : null;
+          const source = r.piece.residueFromPieceId ? group.pieces.find((p) => p.id === r.piece.residueFromPieceId) : null;
+          const sourceOrder = source ? getPieceCommittedOrder(source) : null;
+          const origin = sourceOrder ? `${it ? "dal taglio per" : "from the cut for"} ${orderNum(sourceOrder)}${sourceOrder.name ? ` ${escapeHtml(sourceOrder.name)}` : ""}` : "";
+          const route = r.units === 1 && r.w > 0 && r.l > 0 ? `p-${r.piece.id}` : placeRoute(r.loc);
+          return `<button type="button" class="ivp-row${samples ? " is-samples" : ""}" ${openAttrs(route)}>
+            <span class="ivp-tag${r.piece.code ? " is-code" : ""}">${r.piece.code ? escapeHtml(r.piece.code) : (it ? "residuo" : "offcut")}</span>
+            <span class="ivp-main"><strong>${dim(r)}</strong><small>${formatInventoryNumber(r.sqm)} mq${origin ? ` · ${origin}` : ""}</small></span>
+            ${where(r.loc)}
+            <span class="ivp-state">${committed || r.st === "impegnato" ? `<span class="ivp-chip is-imp">${it ? "impegnato" : "committed"} ${committed ? orderNum(committed) : ""}</span>` : ""}${samples ? `<span class="ivp-chip is-samples">${it ? "per campioni" : "for samples"}</span>` : ""}</span>
+          </button>`;
+        }).join("")}
+      </section>`
+    : "";
+
+  // Tagli impegnati: per misura e ordine, con il link all'ordine.
+  const cutMap = new Map();
+  rows.filter((r) => r.type === "taglio").forEach((r) => {
+    const order = getPieceCommittedOrder(r.piece);
+    const key = `${r.w}|${r.l}|${order?.orderId || ""}`;
+    const g = cutMap.get(key) || { w: r.w, l: r.l, sqm: r.sqm, order, count: 0, locs: new Set() };
+    g.count += r.units;
+    g.locs.add(r.loc);
+    cutMap.set(key, g);
+  });
+  const cuts = [...cutMap.values()].sort((a, b) => b.sqm - a.sqm);
+  const cutsHtml = cuts.length
+    ? `<section class="ivp-sec">${head(it ? "Tagli impegnati" : "Committed cuts", cuts.reduce((sum, g) => sum + g.count, 0))}
+        ${cuts.map((g) => {
+          const locs = [...g.locs];
+          return `<div class="ivp-row is-cut">
+            <span class="ivp-qty">× ${g.count}</span>
+            <span class="ivp-main"><strong>${dim(g)}</strong><small>${formatInventoryNumber(g.sqm)} mq ${it ? "cad." : "each"}</small></span>
+            ${locs.length === 1 ? where(locs[0]) : `<span class="ivp-where">${locs.filter(Boolean).map(escapeHtml).join(", ") || (it ? "senza campata" : "no bay")}</span>`}
+            <span class="ivp-state">${g.order ? `<button type="button" class="ivp-chip is-order" data-action="open-modal" data-id="${escapeAttr(g.order.orderId)}" title="${escapeAttr(it ? "Apri ordine collegato" : "Open linked order")}">→ ${orderNum(g.order)}${g.order.name ? ` · ${escapeHtml(g.order.name)}` : ""}</button>` : `<span class="ivp-chip is-imp">${it ? "impegnato" : "committed"}</span>`}</span>
+          </div>`;
+        }).join("")}
+      </section>`
+    : "";
+
+  // Pezzi ancora senza campata: un invito a sistemarli dalla scheda Campate.
+  const loose = rows.filter((r) => !r.loc).reduce((sum, r) => sum + r.units, 0);
+  const looseHtml = loose
+    ? `<div class="ivp-loose-note"><span>${it ? `${loose === 1 ? "1 pezzo non ha" : `${loose} pezzi non hanno`} ancora una campata.` : `${loose} piece(s) without a bay yet.`}</span><button type="button" class="ivp-link" ${openAttrs("senza")}>${it ? "Sistemali" : "Place them"} →</button></div>`
+    : "";
+
+  return `${looseHtml}${wholesHtml}${residuesHtml}${cutsHtml}`;
 }
 
 function renderInventoryCard(group) {
@@ -20510,62 +20577,6 @@ function renderInventoryCard(group) {
   const unitSuffix = isMeasured ? "mq" : "u";
   const bigNumber = isMeasured ? formatInventoryNumber(Math.max(0, group.availableSqm)) : Math.max(0, group.availableUnits);
   const committedDisplay = isMeasured ? formatInventoryNumber(committedPhysicalValue) : committedPhysicalValue;
-
-  const grouped = isMeasured ? groupInventoryPiecesForDisplay(group.pieces) : { rolls: [], residues: [] };
-  const fmtDim = (g) => `${formatInventoryNumber(g.width)} × ${formatInventoryNumber(g.length)} m`;
-  const hasGroupedCuts = grouped.rolls.some((g) => g.type === "taglio");
-  const hasGroupedWholeRolls = grouped.rolls.some((g) => g.type === "intero");
-  const rollSectionLabel = hasGroupedCuts && hasGroupedWholeRolls
-    ? (state.lang === "it" ? "Rotoli e tagli" : "Rolls and cuts")
-    : hasGroupedCuts
-      ? (state.lang === "it" ? "Tagli impegnati" : "Committed cuts")
-      : (state.lang === "it" ? "Rotoli interi" : "Whole rolls");
-
-  const rollsHtml = grouped.rolls.length
-    ? `<div class="inv-groups-label">${rollSectionLabel}</div>
-       ${grouped.rolls.map((g) => {
-         const isCut = g.type === "taglio";
-         // Un taglio che ha generato un residuo ancora disponibile: mostralo
-         // subito sotto, così è ovvio che quei metri non sono "spariti" ma
-         // sono un rotolo più corto pronto per un altro ordine (vedi Residui).
-         // Con più tagli della stessa misura (es. da ordini diversi in momenti
-         // diversi) la somma è un aggregato, non il risultato di un solo taglio:
-         // la frase deve dirlo esplicitamente, altrimenti sembra che un taglio
-         // da poche decine di mq abbia generato più residuo di quanto possibile.
-         const availableTail = g.pairedResidueAvailable
-           ? (state.lang === "it" ? " — disponibile qui sotto ↓" : " — available below ↓")
-           : "";
-         const sharedCutCount = Math.round(toNumber(g.pairedSourceCutCount || 0));
-         const linkLine = isCut && g.pairedResidueSqm
-           ? sharedCutCount > 1
-             ? `<div class="inv-pgroup-link">↳ ${state.lang === "it"
-                 ? `<strong>${sharedCutCount}</strong> tagli dello stesso rotolo hanno generato <strong>${formatInventoryNumber(g.pairedResidueSqm)} mq</strong> di residuo in totale`
-                 : `<strong>${sharedCutCount}</strong> cuts from the same roll generated <strong>${formatInventoryNumber(g.pairedResidueSqm)} mq</strong> of offcut in total`}${availableTail}</div>`
-             : g.pairedResidueCount > 1
-             ? `<div class="inv-pgroup-link">↳ ${state.lang === "it"
-                 ? `questi <strong>${g.pairedResidueCount}</strong> tagli hanno generato <strong>${formatInventoryNumber(g.pairedResidueSqm)} mq</strong> di residuo in totale`
-                 : `these <strong>${g.pairedResidueCount}</strong> cuts generated <strong>${formatInventoryNumber(g.pairedResidueSqm)} mq</strong> of offcut in total`}${availableTail}</div>`
-             : `<div class="inv-pgroup-link">↳ ${state.lang === "it" ? "ha generato" : "generated"} <strong>${formatInventoryNumber(g.pairedResidueSqm)} mq</strong> ${state.lang === "it" ? "di residuo" : "of offcut"}${availableTail}</div>`
-           : "";
-         return `
-        <div class="inv-pgroup ${isCut ? "is-cut" : ""}">
-          <span class="inv-ptype ${isCut ? "cut" : "roll"}">${isCut ? (state.lang === "it" ? "Taglio" : "Cut") : (state.lang === "it" ? "Rotolo" : "Roll")}</span>
-          <span class="inv-pdim">${fmtDim(g)} <small>${formatInventoryNumber(g.sqm)} mq cad.</small></span>
-          <span class="inv-pcounts">
-            ${g.disp > 0 ? `<span class="inv-cbadge disp">${g.disp} disp.</span>` : ""}
-            ${g.imp > 0 ? `<span class="inv-cbadge imp">${g.imp} imp.</span>` : ""}
-          </span>
-        </div>${linkLine}`;
-       }).join("")}`
-    : "";
-  const residuesHtml = grouped.residues.length
-    ? `<div class="inv-groups-label res">${state.lang === "it" ? "Residui" : "Offcuts"}</div>
-       ${grouped.residues.map((g) => `
-        <div class="inv-res-row">
-          <span class="dim">${fmtDim(g)} · ${formatInventoryNumber(g.sqm)} mq</span>
-          <span class="cnt">×${g.disp || g.imp}${g.imp > 0 && g.disp > 0 ? "" : ""} ${g.disp > 0 ? "disp." : "imp."}</span>
-        </div>`).join("")}`
-    : "";
 
   // Pezzi singoli (per delete puntuale) in <details> nativo — zero JS extra
   const singlePieces = isMeasured
@@ -20663,7 +20674,7 @@ function renderInventoryCard(group) {
       </div>
       ${valueLine}
       ${deficitLine}
-      ${isMeasured ? `<div class="inv-pieces">${rollsHtml}${residuesHtml}${singlesHtml || `<div class="inv-empty">${state.lang === "it" ? "Nessun pezzo caricato." : "No pieces loaded."}</div>`}</div>` : `<div class="inv-pieces">${materialHtml}</div>`}
+      ${isMeasured ? `<div class="inv-pieces">${renderInventoryPlaces(group) || `<div class="inv-empty">${state.lang === "it" ? "Nessun pezzo caricato." : "No pieces loaded."}</div>`}${singlesHtml}</div>` : `<div class="inv-pieces">${materialHtml}</div>`}
       <div class="inv-tools">
         <button class="ghost-button small-button" type="button" data-action="prefill-inventory" data-product="${escapeHtml(group.product)}">${state.lang === "it" ? "+ Carica giacenza" : "+ Load stock"}</button>
         <button class="ghost-button small-button" type="button" data-action="rename-inventory-product" data-product="${escapeHtml(group.product)}">${state.lang === "it" ? "Rinomina" : "Rename"}</button>
@@ -20711,6 +20722,10 @@ function renderInventoryRow(group, selected) {
         [countBy("residuo"), it ? "residui" : "offcuts", it ? "residuo" : "offcut"],
       ].filter(([n]) => n > 0).map(([n, many, one]) => `${n} ${n === 1 ? one : many}`)
     : [`${group.totalUnits} ${inferCatalogEntry(group.product)?.unitLabel || (it ? "unità" : "units")}`];
+  if (isMeasured) {
+    const samples = pieces.filter((item) => getInventoryPieceDisplayType(item) === "residuo" && isForSamples("residuo", inferInventoryPieceDimensions(item).length)).length;
+    if (samples) composition.push(`${samples} ${it ? "per campioni" : "for samples"}`);
+  }
   if (committed > 0) composition.push(`${it ? "impegnati" : "committed"} ${formatInventoryNumber(committed)} ${unit}`);
   const demandUnit = isMeasured ? "mq" : "u";
   const stockValue = getInventoryGroupValue(group);
@@ -21125,7 +21140,82 @@ function renderOrderInventoryAllocationPanel(order) {
   `;
 }
 
+// Schede di Inventario (dic 2026). «Giacenze» è la pagina di sempre; le altre
+// tre sono il Magazzino (prima pagina separata /magazzino) disegnato da
+// lib/magazzino-view.js dentro #warehouse-mz, che legge le campate solo
+// mentre è aperto. (magazzinoView è dichiarato in cima, vicino a inventorySinglesOpen.)
+function getMagazzinoView() {
+  if (!magazzinoView) {
+    magazzinoView = createMagazzinoView({
+      root: document.getElementById("warehouse-mz"),
+      toast: (text, kind) => showToast(text, kind === "warning" ? "warning" : "success"),
+      onRoute: (route) => {
+        state.magazzinoRoute = route;
+        state.warehouseTab = magazzinoTabOf(route);
+        syncWarehouseTabs();
+      },
+    });
+  }
+  return magazzinoView;
+}
+
+function syncWarehouseTabs() {
+  const tab = state.warehouseTab || "giacenze";
+  const section = document.getElementById("warehouse");
+  if (section) section.dataset.whTab = tab;
+  document.querySelectorAll("#warehouse-tabs [data-warehouse-tab]").forEach((button) => {
+    const active = button.dataset.warehouseTab === tab;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  // «Filtri» su telefono solo in Giacenze (nelle altre schede la barra non c'è).
+  try { updateMobileFilterFabVisibility(); } catch {}
+}
+
+const WAREHOUSE_TAB_ROUTES = { campate: "home", carico: "carico", etichette: "campate" };
+function setWarehouseTab(tab, { route = "", back = null } = {}) {
+  const next = ["giacenze", "campate", "carico", "etichette"].includes(tab) ? tab : "giacenze";
+  if (state.mobileDrillDetail) closeMobileDrillDetail({ skipHistory: true });
+  state.warehouseTab = next;
+  state.magazzinoBack = back;
+  if (next !== "giacenze") {
+    state.magazzinoRoute = route || WAREHOUSE_TAB_ROUTES[next];
+    state.magazzinoPendingRoute = state.magazzinoRoute;
+  }
+  renderWarehouse();
+  if (next === "giacenze") scrollCurrentViewToTop();
+}
+
+// Da Giacenze a una campata o a un pezzo, con «← Giacenze · prodotto» per tornare.
+function openMagazzinoFromGiacenze(route, product = "") {
+  const label = state.lang === "it" ? `Giacenze · ${product}` : `Stock · ${product}`;
+  setWarehouseTab("campate", {
+    route,
+    back: { label, onClick: () => { state.selectedInventoryProduct = product || state.selectedInventoryProduct; setWarehouseTab("giacenze"); } },
+  });
+}
+
+function renderWarehouseMagazzino() {
+  const root = document.getElementById("warehouse-mz");
+  const onMagazzino = state.warehouseTab && state.warehouseTab !== "giacenze";
+  syncWarehouseTabs();
+  if (root) root.hidden = !onMagazzino;
+  if (!onMagazzino) {
+    magazzinoView?.close();
+    return false;
+  }
+  const view = getMagazzinoView();
+  // Le rese dovute ad altri dati (SSE) non devono riportare il modulo
+  // all'inizio: si riapre solo per un cambio di scheda o un link.
+  if (!view.isOpen || state.magazzinoPendingRoute) {
+    view.open(state.magazzinoPendingRoute || state.magazzinoRoute || "home", { back: state.magazzinoBack });
+    state.magazzinoPendingRoute = "";
+  }
+  return true;
+}
+
 function renderWarehouse() {
+  if (renderWarehouseMagazzino()) return;
   ui.warehouseFilterTags.forEach((button) => {
     button.classList.toggle("is-active", button.dataset.warehouseFilter === state.filters.warehouse);
   });
@@ -21284,6 +21374,7 @@ function updateInventoryFormUI() {
 
 function focusInventoryEntryForm() {
   if (!ui.inventoryForm) return;
+  if (state.warehouseTab && state.warehouseTab !== "giacenze") setWarehouseTab("giacenze");
   const useMobileDrill = window.innerWidth <= MOBILE_DRILL_BREAKPOINT;
   if (useMobileDrill) {
     openMobileDrillDetail("warehouse", INVENTORY_ADD_DRILL_ID);
@@ -32945,6 +33036,11 @@ function showApp() {
     if (requestedView) {
       state.currentView = requestedView;
     }
+    if (state.currentView === "warehouse" && launchParams.magazzinoRoute) {
+      state.warehouseTab = magazzinoTabOf(launchParams.magazzinoRoute);
+      state.magazzinoRoute = launchParams.magazzinoRoute;
+      state.magazzinoPendingRoute = launchParams.magazzinoRoute;
+    }
     if (launchParams.usePlannerPrefill && allowed.includes("sales-generator") && getGardenPlannerQuoteBridge()) {
       state.currentView = "sales-generator";
       state.salesGeneratorPlannerMode = true;
@@ -35808,6 +35904,7 @@ function setView(view, { pushHistory = true } = {}) {
   // Prima Spedizioni usava `nextView !== previousView` (incoerente con gli
   // altri due) → il drawer si riapriva e richiudeva nello stesso giro.
   if (nextView !== "shipping") state.shippingDrawerOpen = false;
+  if (nextView !== "warehouse") magazzinoView?.close();
   if (!isInstallationViewId(nextView)) state.installDrawerOpen = false;
   if (nextView !== "accounting") state.accountingDrawerOpen = false;
   if (currentViewRenderFrame) {
@@ -39445,6 +39542,10 @@ function handleGlobalClick(event) {
   }
   if (action === "select-inventory-product") {
     selectInventoryProduct(button.dataset.product || "");
+    return;
+  }
+  if (action === "open-magazzino") {
+    openMagazzinoFromGiacenze(button.dataset.route || "home", button.dataset.product || "");
     return;
   }
   if (action === "prefill-inventory") {
@@ -44105,6 +44206,10 @@ ui.orderFilterTags.forEach((button) => button.addEventListener("click", () => {
   state.orderPage = 1;
   renderOrders();
 }));
+document.getElementById("warehouse-tabs")?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-warehouse-tab]");
+  if (button) setWarehouseTab(button.dataset.warehouseTab);
+});
 ui.warehouseFilterTags.forEach((button) => button.addEventListener("click", () => {
   state.filters.warehouse = button.dataset.warehouseFilter;
   ui.warehouseFilterTags.forEach((item) => item.classList.toggle("is-active", item === button));
