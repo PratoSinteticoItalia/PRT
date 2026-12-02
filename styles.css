@@ -31359,6 +31359,21 @@ button.crm-status-popover-item { width: 100%; text-align: left; font: inherit; b
 #warehouse .mz-lab-t { min-width: 0; line-height: 1.15; }
 #warehouse .mz-lab-t b { display: block; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: clamp(9px, 1.4vw, 15px); }
 #warehouse .mz-lab-t span { display: block; overflow: hidden; font-size: clamp(6px, .9vw, 9px); text-overflow: ellipsis; white-space: nowrap; }
+#warehouse .mz-lab-t span.is-floor { margin-top: 2px; color: #111; font-size: clamp(8px, 1.1vw, 11px); font-weight: 700; }
+#warehouse .mz-f-label { margin: 12px 0 4px; color: #4a554d; font-size: 12px; font-weight: 600; }
+/* Disegno della parete nel modulo «Crea le campate di una parete» */
+#warehouse .mz-wall { margin: 12px 0 4px; overflow-x: auto; }
+#warehouse .mz-wall-grid { display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(52px, 1fr)); max-width: 640px; }
+#warehouse .mz-wall-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 48px; padding: 6px 2px; border-right: 4px solid #aab2bb; background: #fafbfa; text-align: center; }
+#warehouse .mz-wall-cell.is-c1 { border-left: 4px solid #aab2bb; }
+#warehouse .mz-wall-cell.is-beam { border-bottom: 5px solid #2d62b8; }
+#warehouse .mz-wall-cell.is-ground { border-bottom: 2px solid #4a554d; }
+#warehouse .mz-wall-cell b { font-size: 15px; }
+#warehouse .mz-wall-cell small { color: var(--ui-muted); font-size: 11px; }
+#warehouse .mz-wall-cell.is-dup { background: var(--mz-bad-soft); }
+#warehouse .mz-wall-cell.is-dup b { color: var(--mz-bad); text-decoration: line-through; }
+#warehouse .mz-wall-foot { padding-top: 3px; color: var(--ui-muted); font-size: 11px; text-align: center; }
+#warehouse .mz-wall-dir { display: flex; justify-content: space-between; gap: 8px; max-width: 640px; margin-top: 2px; }
 
 /* Dettaglio di un prato: righe per campata (renderInventoryPlaces). */
 #warehouse .iv-detail .ivp-sec { margin-top: 14px; }

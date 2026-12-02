@@ -12,7 +12,7 @@ import {
   normalizeBayId,
   normalizeMagazzinoBays,
 } from "../lib/magazzino.js";
-import { isForSamples, magazzinoTabOf } from "../lib/magazzino-view.js";
+import { isForSamples, magazzinoTabOf, wallBays, nextFreeLetter, bayGroupOf } from "../lib/magazzino-view.js";
 
 let seq = 0;
 const makePiece = (base) => ({ id: `n${++seq}`, sqm: base.width * base.length, ...base });
@@ -326,4 +326,27 @@ test("schede di Inventario e residui per campioni", () => {
   assert.equal(isForSamples("residuo", 0.3), true);
   assert.equal(isForSamples("residuo", 0.5), false);
   assert.equal(isForSamples("intero", 0.3), false);
+});
+
+test("campate di una parete: una lettera per campata, 1 = sotto, 2 = sopra", () => {
+  const w = wallBays({ wall: " Parete  lunga ", count: "6", letter: "", floors: "2" }, []);
+  assert.equal(w.error, "");
+  assert.deepEqual(w.list.map((b) => b.id), ["A1", "A2", "B1", "B2", "C1", "C2", "D1", "D2", "E1", "E2", "F1", "F2"]);
+  assert.deepEqual(w.list[0], { id: "A1", name: "Parete lunga · campata 1", note: "sotto", letter: "A", campata: 1, floor: 1 });
+  assert.equal(w.list[3].note, "sopra");
+  assert.equal(bayGroupOf(w.list[5]), "Parete lunga");
+  assert.equal(bayGroupOf({ id: "TERRA", name: "A terra vicino al portone" }), "Zone singole");
+  // la parete dopo riparte dalla prima lettera libera
+  const ids = w.list.map((b) => b.id);
+  assert.equal(nextFreeLetter(ids), "G");
+  assert.deepEqual(wallBays({ wall: "Fondo", count: "3", floors: "1" }, ids).list.map((b) => b.id), ["G1", "H1", "I1"]);
+  // doppioni: niente creazione a metà
+  const dup = wallBays({ wall: "Fondo", count: "2", letter: "F", floors: "2" }, ids);
+  assert.deepEqual(dup.dup, ["F1", "F2"]);
+  assert.match(dup.error, /la prima libera è la G/);
+  // limiti
+  assert.match(wallBays({ wall: "X", count: "5", letter: "X" }, []).error, /Z/);
+  assert.match(wallBays({ wall: "X", count: "0" }, []).error, /da 1 a 26/);
+  assert.equal(wallBays({ wall: "X", count: "" }, []).list.length, 0);
+  assert.match(wallBays({ wall: "X", count: "2", letter: "1" }, []).error, /A alla Z/);
 });
