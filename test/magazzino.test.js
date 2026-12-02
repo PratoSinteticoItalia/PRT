@@ -12,7 +12,7 @@ import {
   normalizeBayId,
   normalizeMagazzinoBays,
 } from "../lib/magazzino.js";
-import { isForSamples, magazzinoTabOf, wallBays, nextFreeLetter, bayGroupOf } from "../lib/magazzino-view.js";
+import { isForSamples, magazzinoTabOf, wallBays, nextFreeLetter, bayGroupOf, wallLayout } from "../lib/magazzino-view.js";
 
 let seq = 0;
 const makePiece = (base) => ({ id: `n${++seq}`, sqm: base.width * base.length, ...base });
@@ -349,4 +349,15 @@ test("campate di una parete: una lettera per campata, 1 = sotto, 2 = sopra", () 
   assert.match(wallBays({ wall: "X", count: "0" }, []).error, /da 1 a 26/);
   assert.equal(wallBays({ wall: "X", count: "" }, []).list.length, 0);
   assert.match(wallBays({ wall: "X", count: "2", letter: "1" }, []).error, /A alla Z/);
+});
+
+test("schema della parete: colonne = campate, righe = piani; il resto va tra le zone", () => {
+  const w = wallBays({ wall: "Parete lunga", count: "3", floors: "2" }, []).list;
+  const lay = wallLayout(w);
+  assert.equal(lay.floors, 2);
+  assert.deepEqual(lay.cols.map((c) => c.n), [1, 2, 3]);
+  assert.equal(lay.cols[1].byFloor.get(2).id, "B2");
+  assert.equal(wallLayout([{ id: "TERRA", name: "A terra" }]), null);
+  assert.equal(wallLayout([{ id: "A1-1", name: "Scaffale A" }]), null);
+  assert.equal(wallLayout([]), null);
 });
