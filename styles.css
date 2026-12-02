@@ -31423,8 +31423,8 @@ button.crm-status-popover-item { width: 100%; text-align: left; font: inherit; b
 #warehouse .mz-stock.is-cut { border-left-color: #8a939d; }
 #warehouse .mz-stock.is-off { background: #fafaf9; }
 #warehouse .mz-stock-n { min-width: 58px; color: var(--mz-ok); font-size: 40px; font-weight: 750; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
-#warehouse .mz-stock-n.is-len { color: #8f620c; font-size: 28px; }
-#warehouse .mz-stock-n small { margin-left: 2px; font-size: 14px; font-weight: 650; }
+#warehouse .mz-stock.is-res .mz-stock-n { color: #8f620c; }
+#warehouse .mz-stock-n small { margin-left: 3px; font-size: 15px; font-weight: 650; }
 #warehouse .mz-stock.is-off .mz-stock-n { color: #8a939d; }
 #warehouse .mz-stock-b { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 #warehouse .mz-stock-k { color: var(--ui-muted); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }

@@ -1,15 +1,15 @@
-import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261202-20261203-schema-campate";
-import { translateItToEn } from "./lib/i18n-en.js?v=20261202-20261203-schema-campate";
-import { createDomTranslator } from "./lib/i18n-dom.js?v=20261202-20261203-schema-campate";
+import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261202-20261203-campate-pz";
+import { translateItToEn } from "./lib/i18n-en.js?v=20261202-20261203-campate-pz";
+import { createDomTranslator } from "./lib/i18n-dom.js?v=20261202-20261203-campate-pz";
 import {
   isOfflineCacheablePath, offlineCacheKey, newClientRef, outboxBackoffMs, classifyReplayError,
   outboxReadyItems, outboxSummary, kvGet, kvSet, kvClear, outboxAdd, outboxAll, outboxPut, outboxDelete,
-} from "./lib/offline-store.js?v=20261202-20261203-schema-campate";
-import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261202-20261203-schema-campate";
-import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261202-20261203-schema-campate";
-import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261202-20261203-schema-campate";
-import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261202-20261203-schema-campate";
-import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261202-20261203-schema-campate';
+} from "./lib/offline-store.js?v=20261202-20261203-campate-pz";
+import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261202-20261203-campate-pz";
+import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261202-20261203-campate-pz";
+import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261202-20261203-campate-pz";
+import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261202-20261203-campate-pz";
+import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261202-20261203-campate-pz';
 // Matematica denaro (residuo, pagamenti, totali) — unica copia in lib/order-money.js,
 // pura e testata (test/order-money.test.js). Vedi Fase 0 hardening.
 import {
@@ -24,9 +24,9 @@ import {
   getOrderNetSubtotal,
   getOpenBalance,
   getCollectedAmount,
-} from "./lib/order-money.js?v=20261202-20261203-schema-campate";
+} from "./lib/order-money.js?v=20261202-20261203-campate-pz";
 // Derivazione regione dalla città (i clienti lasciano solo la località).
-import { regionForCity } from "./lib/geo.js?v=20261202-20261203-schema-campate";
+import { regionForCity } from "./lib/geo.js?v=20261202-20261203-campate-pz";
 // "Questo ordine ha ancora bisogno di azione logistica?" — unica copia in
 // lib/shipping-eligibility.js, pura e testata (test/shipping-eligibility.test.js).
 // Estratta per evitare che badge e bacheca tornino a divergere (vedi commento
@@ -45,7 +45,7 @@ import {
   getShippingStageLane,
   orderNeedsShippingAction,
   ddtOrderHasNumber,
-} from "./lib/shipping-eligibility.js?v=20261202-20261203-schema-campate";
+} from "./lib/shipping-eligibility.js?v=20261202-20261203-campate-pz";
 // Matematica riparto utili pose — unica copia in lib/profit-split.js, pura e
 // testata (test/profit-split.test.js). Vedi nota in cima a quel file.
 import {
@@ -56,7 +56,7 @@ import {
   isProfitSplitExpenseLineBlank,
   addProfitSplitExpenseLine,
   computeProfitSplitScenario as computeProfitSplitScenarioPure,
-} from "./lib/profit-split.js?v=20261202-20261203-schema-campate";
+} from "./lib/profit-split.js?v=20261202-20261203-campate-pz";
 // Motore di prezzo del preventivo — unica copia PURA e testata in
 // lib/preventivo-pricing.js (test/preventivo-pricing.test.js). Fase 1 della
 // riscrittura nativa del generatore: primitiva IVA unica (applyIva) condivisa tra
@@ -71,15 +71,15 @@ import {
   ACCESSORIES as PREVENTIVO_ACCESSORIES,
   PRODUCTS as PREVENTIVO_PRODUCTS,
   IVA_RATE as PREVENTIVO_IVA_RATE,
-} from "./lib/preventivo-pricing.js?v=20261202-20261203-schema-campate";
-import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261202-20261203-schema-campate";
-import { inventoryStockValue } from "./lib/inventory-value.js?v=20261202-20261203-schema-campate";
-import { createMagazzinoView, magazzinoTabOf, isForSamples } from "./lib/magazzino-view.js?v=20261202-20261203-schema-campate";
-import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261202-20261203-schema-campate";
-import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261202-20261203-schema-campate";
-import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261202-20261203-schema-campate";
-import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261202-20261203-schema-campate";
-import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261202-20261203-schema-campate";
+} from "./lib/preventivo-pricing.js?v=20261202-20261203-campate-pz";
+import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261202-20261203-campate-pz";
+import { inventoryStockValue } from "./lib/inventory-value.js?v=20261202-20261203-campate-pz";
+import { createMagazzinoView, magazzinoTabOf, isForSamples } from "./lib/magazzino-view.js?v=20261202-20261203-campate-pz";
+import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261202-20261203-campate-pz";
+import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261202-20261203-campate-pz";
+import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261202-20261203-campate-pz";
+import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261202-20261203-campate-pz";
+import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261202-20261203-campate-pz";
 import {
   DEFAULT_SALES_ASSIGNMENTS,
   getSalesAssignmentOptionLabels,
@@ -87,13 +87,13 @@ import {
   normalizeSalesAssignmentFilterValue,
   normalizeSalesAssignmentKey,
   normalizeSalesAssignmentValue,
-} from "./lib/sales-assignment.js?v=20261202-20261203-schema-campate";
+} from "./lib/sales-assignment.js?v=20261202-20261203-campate-pz";
 import {
   canAdvanceSurveyStatus,
   describeSurveyForNotification,
   normalizeSurveyRecord,
   SURVEY_STATUS_RANK,
-} from "./lib/surveys.js?v=20261202-20261203-schema-campate";
+} from "./lib/surveys.js?v=20261202-20261203-campate-pz";
 
 // Prezzi/nome prato editabili + nuovi modelli da Impostazioni → Dati tecnici
 // prodotti: questa è la lista "effettiva" (default + override + modelli
@@ -107,7 +107,7 @@ function getEffectivePreventivoProducts() {
   return mergeCustomProductsPure(applyProductOverridesPure(PREVENTIVO_PRODUCTS, overrides), overrides);
 }
 
-const APP_SHELL_VERSION = "20261202-20261203-schema-campate";
+const APP_SHELL_VERSION = "20261202-20261203-campate-pz";
 const APP_SHELL_VERSION_STORAGE_KEY = "psi-shell-version";
 const RDF_PORTAL_URL = "https://rdf.spedisci.online/login";
 const crews = ["Alpha", "Beta", "Delta"];
