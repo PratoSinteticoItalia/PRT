@@ -31345,6 +31345,7 @@ button.crm-status-popover-item { width: 100%; text-align: left; font: inherit; b
 #warehouse .mz-tight input { width: 76px; }
 #warehouse .mz-big { font-size: 32px; font-weight: 650; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 #warehouse .mz-ph { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
+#warehouse .mz-ph > div:first-child { flex: 1 1 240px; min-width: 0; }
 #warehouse .mz-qrbox { flex: none; width: 96px; }
 #warehouse .mz-qrbox svg { display: block; width: 100%; height: auto; }
 #warehouse .mz-hist { margin: 0; padding: 0; list-style: none; }
@@ -31607,8 +31608,70 @@ button.crm-status-popover-item { width: 100%; text-align: left; font: inherit; b
 #warehouse .mz-mplace .mz-stocks { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin: 8px 0 0; }
 #warehouse .mz .iv-detail .inv-tools { margin-top: 12px; }
 
+/* Inventario: giro di conta, ricerca di codici e campate, movimenti (3 dic 2026) */
+#warehouse .mz-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+#warehouse .mz-top .mz-back { margin-bottom: 0; }
+#warehouse .mz-baynav { display: flex; gap: 6px; }
+#warehouse .mz-baynav-b { padding: 6px 12px; border: 1px solid var(--ui-line-strong); border-radius: 999px; background: #fff; color: var(--ui-text); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 14px; font-weight: 700; text-decoration: none; }
+#warehouse .mz-baynav-b:hover { border-color: var(--mz-ok); background: var(--mz-ok-soft); color: var(--mz-ok); }
+#warehouse .mz-counted { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin-top: 12px; padding: 12px 14px; border: 1px solid #b9d8c4; border-radius: 12px; background: var(--mz-ok-soft); color: var(--mz-ok); }
+#warehouse .mz-counted > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#warehouse .mz-counted b { font-size: 15px; }
+#warehouse .mz-counted .mz-small { color: var(--ui-text); }
+#warehouse .mz-countbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px; padding: 12px 16px; border: 1px solid #c9d7ee; border-radius: 14px; background: #eef3fb; color: #2a4f86; }
+#warehouse .mz-countbar.is-done { border-color: #b9d8c4; background: var(--mz-ok-soft); color: var(--mz-ok); }
+#warehouse .mz-countbar-t { display: flex; flex: 1 1 260px; flex-direction: column; gap: 3px; min-width: 0; }
+#warehouse .mz-countbar-t b { font-size: 14.5px; }
+#warehouse .mz-countbar-t small { color: #4d6283; font-size: 12.5px; }
+#warehouse .mz-countbar.is-done .mz-countbar-t small { color: var(--mz-ok); }
+#warehouse .mz-countbar-bar { display: block; height: 7px; margin-top: 4px; border-radius: 999px; background: rgba(42, 79, 134, .14); overflow: hidden; }
+#warehouse .mz-countbar-bar i { display: block; height: 100%; border-radius: inherit; background: #2f65b8; }
+#warehouse .mz-countbar.is-done .mz-countbar-bar i { background: var(--mz-ok); }
+#warehouse .mz-countbar-a { display: flex; flex-wrap: wrap; gap: 8px; }
+#warehouse .mz-countbar .mz-btn.is-primary { border-color: #2f65b8; background: #2f65b8; }
+#warehouse .mz-countbar .mz-btn.is-primary:hover:not(:disabled) { border-color: #24508f; background: #24508f; }
+#warehouse .mz-mcell:is(.cnt-ok, .cnt-todo) .mz-mcode { flex-wrap: wrap; row-gap: 3px; }
+#warehouse .mz-mcell.cnt-ok .mz-mcode::after, #warehouse .mz-mcell.cnt-todo .mz-mcode::after { margin-left: auto; padding: 1px 6px; border-radius: 999px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
+#warehouse .mz-mcell.cnt-ok .mz-mcode::after { content: "✓ contata"; background: var(--mz-ok-soft); color: var(--mz-ok); }
+#warehouse .mz-mcell.cnt-todo .mz-mcode::after { content: "da contare"; background: #dce7f8; color: #2a4f86; }
+#warehouse .mz-mcell.cnt-todo { outline: 2px dashed #7fa3dc; outline-offset: -4px; }
+html[lang="en"] #warehouse .mz-mcell.cnt-ok .mz-mcode::after { content: "✓ counted"; }
+html[lang="en"] #warehouse .mz-mcell.cnt-todo .mz-mcode::after { content: "to count"; }
+#warehouse .mz-jumps { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 2px; }
+#warehouse .mz-jump { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 10px 12px; border: 1px solid var(--mz-ok); border-radius: 10px; background: var(--mz-ok-soft); color: var(--ui-text); text-decoration: none; }
+#warehouse .mz-jump:hover { background: #dcecdf; }
+#warehouse .mz-jump-k { color: var(--mz-ok); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+#warehouse .mz-jump .mz-code { font-size: 16px; }
+#warehouse .mz-jump-d { overflow: hidden; color: var(--ui-muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+#warehouse .mz-jump-go { color: var(--mz-ok); font-size: 13px; font-weight: 700; white-space: nowrap; }
+#warehouse .mz-side-go { display: none; margin-left: 8px; padding: 0; border: 0; background: none; color: var(--mz-ok); font: inherit; text-decoration: underline; cursor: pointer; }
+#warehouse .mz-homeswitch { display: none; }
+#warehouse .mz-homeswitch-n { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--mz-warn); color: #fff; font-size: 11px; font-style: normal; line-height: 18px; text-align: center; }
+#warehouse .mz-recent .mz-link { font-size: 13px; }
+#warehouse .mz-log-f .mz-btn small { margin-left: 6px; color: var(--ui-muted); font-size: 11.5px; font-weight: 600; }
+#warehouse .mz-log-f .mz-btn.is-sel small { color: inherit; }
+#warehouse .mz-log input[type="search"] { width: 100%; margin: 4px 0 8px; }
+#warehouse .mz-loglist { margin: 0; padding: 0; list-style: none; }
+#warehouse .mz-log-day { padding: 14px 0 6px; color: var(--ui-text); font-size: 13px; font-weight: 750; text-transform: capitalize; }
+#warehouse .mz-log-e { display: grid; grid-template-columns: 46px 104px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--ui-line); font-size: 13.5px; }
+#warehouse .mz-log-e time { color: var(--ui-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+#warehouse .mz-log-k { justify-self: start; padding: 1px 8px; border-radius: 999px; background: #eef1ec; color: #4b5560; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+#warehouse .mz-log-e.is-sposta .mz-log-k { background: #e4ecf8; color: #2a4f86; }
+#warehouse .mz-log-e.is-conta .mz-log-k { background: #ece6f6; color: #5b3d8f; }
+#warehouse .mz-log-e.is-taglio .mz-log-k { background: #f8e8de; color: #8f4515; }
+#warehouse .mz-log-e.is-carico .mz-log-k { background: var(--mz-ok-soft); color: var(--mz-ok); }
+#warehouse .mz-log-e.is-tolti .mz-log-k { background: var(--mz-bad-soft); color: var(--mz-bad); }
+#warehouse .mz-log-m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; }
+#warehouse .mz-log-m .mz-who { display: inline; }
+#warehouse .mz-log-loc { padding: 0 7px; border-radius: 6px; background: #eef1ec; color: var(--ui-text); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; text-decoration: none; }
+#warehouse .mz-log-loc:hover { background: var(--mz-ok-soft); color: var(--mz-ok); }
+
 @media (max-width: 1180px) {
   #warehouse .mz-grid-home { grid-template-columns: minmax(0, 1fr); }
+  #warehouse .mz-homeswitch { display: flex; max-width: 420px; margin-bottom: 12px; padding: 4px; }
+  #warehouse .mz-homeswitch .mz-seg-b { padding: 9px 10px; font-size: 14px; }
+  #warehouse .mz-grid-home.show-models .mz-maps, #warehouse .mz-grid-home.show-bays .mz-models { display: none; }
+  #warehouse .mz-side-go { display: inline; }
 }
 
 @media (max-width: 860px) {
@@ -31630,4 +31693,16 @@ button.crm-status-popover-item { width: 100%; text-align: left; font: inherit; b
   #warehouse .mz-cand.is-put .mz-tight { justify-content: flex-start; }
   #warehouse .mz :is(input, select) { font-size: 16px; }
   #warehouse .mz-fmts { grid-template-columns: minmax(0, 1fr); }
+  /* Dentro una campata, un pezzo o un modello: testata corta, QR nascosto (sei già davanti all'etichetta). */
+  #warehouse[data-mz-detail="1"] .page-header { padding-block: 8px 6px; }
+  #warehouse[data-mz-detail="1"] .page-header h1 { font-size: 22px; }
+  #warehouse[data-mz-detail="1"] .page-header :is(.page-header-sub, .inline-actions) { display: none; }
+  #warehouse .mz-qrbox { display: none; }
+  #warehouse .mz-log-f { flex-wrap: nowrap; margin-inline: -16px; padding: 0 16px 4px; overflow-x: auto; scrollbar-width: none; }
+  #warehouse .mz-log-f .mz-btn { flex: none; }
+  #warehouse .mz-log-e { grid-template-columns: 42px minmax(0, 1fr); gap: 2px 10px; }
+  #warehouse .mz-log-e .mz-log-k { grid-column: 2; grid-row: 1; }
+  #warehouse .mz-log-e .mz-log-t { grid-column: 2; }
+  #warehouse .mz-jump { grid-template-columns: auto minmax(0, 1fr) auto; }
+  #warehouse .mz-jump-d { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
 }
