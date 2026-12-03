@@ -312,6 +312,9 @@ test("bobina intera o residuo: stessa regola del gestionale", () => {
   assert.equal(magazzinoPieceType(roll("e", { length: 25, pieceType: "residuo" })), "residuo");
   const state = buildMagazzinoState({ inventory: [roll("c", { length: 12 })], baysDoc: { bays: BAYS }, logDoc: {} });
   assert.equal(state.pieces[0].type, "residuo");
+  // numero d'ordine senza «#» davanti: la pagina lo aggiunge (prima «##3080»)
+  const committed = buildMagazzinoState({ inventory: [roll("d", { length: 12, pieceState: "impegnato", committedOrderNumber: "#3080" })], baysDoc: { bays: BAYS }, logDoc: {} });
+  assert.equal(committed.pieces[0].order, "3080");
   // e quindi si può togliere (prima diceva «si tolgono solo i residui»)
   const out = applyMagazzinoOp({ inventory: [roll("c", { length: 12 })], bays: normalizeMagazzinoBays({ bays: BAYS }), body: { op: "scrap", id: "c", reason: "Usato per campioni" }, user, makePiece, newId: () => "x" });
   assert.deepEqual(out.removed, ["c"]);

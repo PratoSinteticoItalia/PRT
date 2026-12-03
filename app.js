@@ -1,15 +1,15 @@
-import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261203-magazzino-unico";
-import { translateItToEn } from "./lib/i18n-en.js?v=20261203-magazzino-unico";
-import { createDomTranslator } from "./lib/i18n-dom.js?v=20261203-magazzino-unico";
+import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261203-magazzino-rifinito";
+import { translateItToEn } from "./lib/i18n-en.js?v=20261203-magazzino-rifinito";
+import { createDomTranslator } from "./lib/i18n-dom.js?v=20261203-magazzino-rifinito";
 import {
   isOfflineCacheablePath, offlineCacheKey, newClientRef, outboxBackoffMs, classifyReplayError,
   outboxReadyItems, outboxSummary, kvGet, kvSet, kvClear, outboxAdd, outboxAll, outboxPut, outboxDelete,
-} from "./lib/offline-store.js?v=20261203-magazzino-unico";
-import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261203-magazzino-unico";
-import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261203-magazzino-unico";
-import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261203-magazzino-unico";
-import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261203-magazzino-unico";
-import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261203-magazzino-unico';
+} from "./lib/offline-store.js?v=20261203-magazzino-rifinito";
+import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261203-magazzino-rifinito";
+import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261203-magazzino-rifinito";
+import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261203-magazzino-rifinito";
+import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261203-magazzino-rifinito";
+import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261203-magazzino-rifinito';
 // Matematica denaro (residuo, pagamenti, totali) — unica copia in lib/order-money.js,
 // pura e testata (test/order-money.test.js). Vedi Fase 0 hardening.
 import {
@@ -24,9 +24,9 @@ import {
   getOrderNetSubtotal,
   getOpenBalance,
   getCollectedAmount,
-} from "./lib/order-money.js?v=20261203-magazzino-unico";
+} from "./lib/order-money.js?v=20261203-magazzino-rifinito";
 // Derivazione regione dalla città (i clienti lasciano solo la località).
-import { regionForCity } from "./lib/geo.js?v=20261203-magazzino-unico";
+import { regionForCity } from "./lib/geo.js?v=20261203-magazzino-rifinito";
 // "Questo ordine ha ancora bisogno di azione logistica?" — unica copia in
 // lib/shipping-eligibility.js, pura e testata (test/shipping-eligibility.test.js).
 // Estratta per evitare che badge e bacheca tornino a divergere (vedi commento
@@ -45,7 +45,7 @@ import {
   getShippingStageLane,
   orderNeedsShippingAction,
   ddtOrderHasNumber,
-} from "./lib/shipping-eligibility.js?v=20261203-magazzino-unico";
+} from "./lib/shipping-eligibility.js?v=20261203-magazzino-rifinito";
 // Matematica riparto utili pose — unica copia in lib/profit-split.js, pura e
 // testata (test/profit-split.test.js). Vedi nota in cima a quel file.
 import {
@@ -56,7 +56,7 @@ import {
   isProfitSplitExpenseLineBlank,
   addProfitSplitExpenseLine,
   computeProfitSplitScenario as computeProfitSplitScenarioPure,
-} from "./lib/profit-split.js?v=20261203-magazzino-unico";
+} from "./lib/profit-split.js?v=20261203-magazzino-rifinito";
 // Motore di prezzo del preventivo — unica copia PURA e testata in
 // lib/preventivo-pricing.js (test/preventivo-pricing.test.js). Fase 1 della
 // riscrittura nativa del generatore: primitiva IVA unica (applyIva) condivisa tra
@@ -71,15 +71,15 @@ import {
   ACCESSORIES as PREVENTIVO_ACCESSORIES,
   PRODUCTS as PREVENTIVO_PRODUCTS,
   IVA_RATE as PREVENTIVO_IVA_RATE,
-} from "./lib/preventivo-pricing.js?v=20261203-magazzino-unico";
-import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261203-magazzino-unico";
-import { inventoryStockValue } from "./lib/inventory-value.js?v=20261203-magazzino-unico";
-import { createMagazzinoView, magazzinoTabOf, modelRoute } from "./lib/magazzino-view.js?v=20261203-magazzino-unico";
-import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261203-magazzino-unico";
-import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261203-magazzino-unico";
-import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261203-magazzino-unico";
-import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261203-magazzino-unico";
-import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261203-magazzino-unico";
+} from "./lib/preventivo-pricing.js?v=20261203-magazzino-rifinito";
+import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261203-magazzino-rifinito";
+import { inventoryStockValue } from "./lib/inventory-value.js?v=20261203-magazzino-rifinito";
+import { createMagazzinoView, magazzinoTabOf, modelRoute } from "./lib/magazzino-view.js?v=20261203-magazzino-rifinito";
+import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261203-magazzino-rifinito";
+import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261203-magazzino-rifinito";
+import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261203-magazzino-rifinito";
+import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261203-magazzino-rifinito";
+import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261203-magazzino-rifinito";
 import {
   DEFAULT_SALES_ASSIGNMENTS,
   getSalesAssignmentOptionLabels,
@@ -87,13 +87,13 @@ import {
   normalizeSalesAssignmentFilterValue,
   normalizeSalesAssignmentKey,
   normalizeSalesAssignmentValue,
-} from "./lib/sales-assignment.js?v=20261203-magazzino-unico";
+} from "./lib/sales-assignment.js?v=20261203-magazzino-rifinito";
 import {
   canAdvanceSurveyStatus,
   describeSurveyForNotification,
   normalizeSurveyRecord,
   SURVEY_STATUS_RANK,
-} from "./lib/surveys.js?v=20261203-magazzino-unico";
+} from "./lib/surveys.js?v=20261203-magazzino-rifinito";
 
 // Prezzi/nome prato editabili + nuovi modelli da Impostazioni → Dati tecnici
 // prodotti: questa è la lista "effettiva" (default + override + modelli
@@ -107,7 +107,7 @@ function getEffectivePreventivoProducts() {
   return mergeCustomProductsPure(applyProductOverridesPure(PREVENTIVO_PRODUCTS, overrides), overrides);
 }
 
-const APP_SHELL_VERSION = "20261203-magazzino-unico";
+const APP_SHELL_VERSION = "20261203-magazzino-rifinito";
 const APP_SHELL_VERSION_STORAGE_KEY = "psi-shell-version";
 const RDF_PORTAL_URL = "https://rdf.spedisci.online/login";
 const crews = ["Alpha", "Beta", "Delta"];
@@ -20421,12 +20421,11 @@ function renderInventorySinglesHtml(group) {
 function renderInventoryMaterialHtml(group) {
   const it = state.lang === "it";
   const slots = buildMaterialInventorySlots(group);
-  const unitLabel = inferCatalogEntry(group.product)?.unitLabel || (it ? "unità" : "units");
   if (!slots.length) return `<div class="inv-empty">${it ? "Nessuna unità caricata." : "No units loaded."}</div>`;
-  return `<div class="inv-material-slots">${slots.map((slot) => `
+  return `<h4 class="mz-sub">${it ? "Lotti in magazzino" : "Lots in stock"}</h4><div class="inv-material-slots">${slots.map((slot) => `
       <div class="inv-material-slot">
         <span class="inv-material-name">${escapeHtml(slot.variant || (it ? "Slot magazzino" : "Warehouse slot"))}</span>
-        <span class="inv-material-qty">${slot.units} ${unitLabel}</span>
+        <span class="inv-material-qty">${slot.units} ${escapeHtml(inventoryUnitLabel(group, slot.units))}</span>
         <button class="inv-single-del" type="button" data-action="delete-inventory-piece" data-id="${slot.id}" title="${it ? "Rimuovi lotto" : "Remove slot"}">×</button>
       </div>`).join("")}</div>`;
 }
@@ -20864,12 +20863,21 @@ const warehouseOrderLabel = (order) => {
   return `${/^\d/.test(num) ? `#${num}` : num}${name && name !== customerPendingText() ? ` · ${name}` : ""}`;
 };
 
+// Unità degli accessori al singolare (1 rotolo, 1 sacco…).
+const UNIT_ONE = { rotoli: "rotolo", sacchi: "sacco", pezzi: "pezzo", pannelli: "pannello", secchi: "secchio", unità: "unità" };
+const inventoryUnitLabel = (group, n = 2) => {
+  const label = inferCatalogEntry(group.product)?.unitLabel;
+  const many = label && label !== "—" && label !== "mq" ? label : (state.lang === "it" ? "pezzi" : "units");
+  return Number(n) === 1 ? (UNIT_ONE[many] || many) : many;
+};
+
 function warehouseModelItem(group) {
   const it = state.lang === "it";
   const health = getInventoryGroupHealth(group);
   const measured = health.isMeasured;
-  const unit = measured ? "mq" : "u";
-  const available = Math.max(0, measured ? group.availableSqm : group.availableUnits);
+  const rawAvailable = Math.max(0, measured ? group.availableSqm : group.availableUnits);
+  const available = measured && rawAvailable >= 10 ? Math.round(rawAvailable) : rawAvailable;
+  const unit = measured ? "mq" : inventoryUnitLabel(group, available);
   const committed = measured ? group.committedSqm || 0 : group.committedUnits || 0;
   const pieces = group.pieces.filter((item) => getInventoryPieceState(item) !== "evaso");
   const countBy = (type) => pieces.filter((item) => getInventoryPieceDisplayType(item) === type).length;
@@ -20879,8 +20887,8 @@ function warehouseModelItem(group) {
         [countBy("residuo"), it ? "residuo" : "offcut", it ? "residui" : "offcuts"],
         [countBy("taglio"), it ? "taglio" : "cut", it ? "tagli" : "cuts"],
       ].filter(([n]) => n > 0).map(([n, one, many]) => formatCountLabel(n, one, many))
-    : [`${group.totalUnits} ${inferCatalogEntry(group.product)?.unitLabel || (it ? "unità" : "units")}`];
-  if (committed > 0) parts.push(`${it ? "impegnati" : "committed"} ${formatInventoryNumber(committed)} ${unit}`);
+    : [];
+  if (committed > 0) parts.push(measured ? `${it ? "impegnati" : "committed"} ${formatInventoryNumber(committed)} mq` : `${formatInventoryNumber(committed)} ${it ? (committed === 1 ? "impegnato" : "impegnati") : "committed"}`);
   const value = getInventoryGroupValue(group);
   if (value?.value > 0) parts.push(formatCurrency(value.value));
   const alert = health.tone === "red" && group.demandOrders.length
@@ -20892,11 +20900,12 @@ function warehouseModelItem(group) {
     key: group.product,
     name: group.product,
     measured,
+    turf: Boolean(group.isModel),
     unit,
     tone: health.tone,
     label: health.label,
     availableText: formatInventoryNumber(available),
-    sub: parts.join(" · ") || (it ? "Nessun pezzo" : "No pieces"),
+    sub: parts.join(" · ") || (pieces.length ? "" : (it ? "Nessun pezzo" : "No pieces")),
     alert,
     ids: group.pieces.map((piece) => String(piece.id)),
   };
@@ -20966,7 +20975,8 @@ function warehouseModelDetail(product) {
   const it = state.lang === "it";
   const item = warehouseModelItem(group);
   const health = getInventoryGroupHealth(group);
-  const { measured, unit } = item;
+  const { measured } = item;
+  const unit = measured ? "mq" : inventoryUnitLabel(group);
   const available = Math.max(0, measured ? toNumber(group.availableSqm) : toNumber(group.availableUnits));
   const committed = measured ? toNumber(group.committedSqm || 0) : toNumber(group.committedUnits || 0);
   const demand = measured ? toNumber(group.demandSqm || 0) : toNumber(group.demandUnits || 0);
@@ -20974,7 +20984,7 @@ function warehouseModelDetail(product) {
   const orders = group.demandOrders.map((id) => state.orders.find((order) => order.id === id)).filter(Boolean);
   const valueResult = (measured ? group.totalSqm : group.totalUnits) > 0 ? getInventoryGroupValue(group) : null;
   const stats = [
-    { value: item.availableText, unit, label: it ? "disponibili" : "available" },
+    { value: formatInventoryNumber(available), unit, label: it ? "disponibili" : "available" },
     { value: formatInventoryNumber(committed), unit, label: it ? "impegnati negli ordini" : "committed to orders" },
     {
       value: formatInventoryNumber(demand),
@@ -21004,8 +21014,9 @@ function warehouseModelDetail(product) {
     key: group.product,
     name: group.product,
     measured,
+    turf: Boolean(group.isModel),
     kind: group.isModel ? (it ? "Prato" : "Turf") : (it ? "Accessorio" : "Accessory"),
-    meta: measured ? formatCountLabel(pieceCount, it ? "pezzo" : "piece", it ? "pezzi" : "pieces") : `${group.totalUnits} ${inferCatalogEntry(group.product)?.unitLabel || (it ? "unità" : "units")}`,
+    meta: measured ? formatCountLabel(pieceCount, it ? "pezzo" : "piece", it ? "pezzi" : "pieces") : `${group.totalUnits} ${inventoryUnitLabel(group, group.totalUnits)} ${it ? "in tutto" : "in total"}`,
     tone: health.tone,
     label: health.label,
     stats,
