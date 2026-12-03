@@ -8,6 +8,7 @@ import {
   canonicalProducts,
   createMagazzinoApi,
   isMagazzinoPiece,
+  isMaterialLot,
   magazzinoPieceType,
   normalizeBayId,
   normalizeMagazzinoBays,
@@ -519,4 +520,80 @@ test("etichette dei residui nel PDF: codice grande e QR verso /magazzino#r-<codi
   assert.deepEqual(urls, ["https://portale.example/magazzino#r-R10001", "https://portale.example/magazzino#r-R10002"]);
   assert.ok(texts.includes("R10001") && texts.includes("R10002"));
   assert.ok(texts.includes("Attaccala al tubo"));
+});
+
+// Accessori nelle campate (3 dic 2026)
+const lot = (id, extra = {}) => ({ id, product: "Colla bicomponente", width: 0, length: 0, pieceType: "intero", pieceState: "disponibile", units: 12, location: "", code: "", createdAt: "2026-11-01T10:00:00Z", ...extra });
+
+test("accessori: sono lotti a quantità, nello stato con unità e campata", () => {
+  assert.equal(isMaterialLot(lot("g")), true);
+  assert.equal(isMaterialLot(lot("g", { pieceState: "evaso" })), false);
+  assert.equal(isMaterialLot(roll("a")), false, "un rotolo con misura non è un lotto");
+  assert.equal(isMaterialLot(roll("a", { units: 5 })), true, "più rotoli nello stesso record si contano a unità");
+  assert.equal(isMaterialLot({ id: "x", product: "  " }), false);
+  const state = buildMagazzinoState({
+    inventory: [roll("a", { location: "A1-1" }), lot("g", { location: "A1-2" }), lot("h", { pieceState: "impegnato", units: 2, committedOrderNumber: "#1042" }), lot("z", { pieceState: "evaso" })],
+    baysDoc: { version: 1, bays: BAYS }, logDoc: { version: 1, entries: [] }, revision: "r1",
+  });
+  assert.deepEqual(state.pieces.map((piece) => piece.id), ["a"]);
+  assert.deepEqual(state.lots.map((x) => [x.id, x.u, x.loc, x.state, x.order]), [["g", 12, "A1-2", "disponibile", ""], ["h", 2, "", "impegnato", "1042"]]);
+  assert.equal(state.lots[0].pk, state.lots[1].pk);
+  assert.equal(state.lots[0].product, "Colla bicomponente");
+  const busy = applyMagazzinoOp({ inventory: [lot("g", { location: "A1-2" })], bays: BAYS, body: { op: "bay-remove", id: "A1-2" }, user });
+  assert.equal(busy.error, "bay_not_empty", "una campata con accessori non si toglie");
+});
+
+test("accessori: si spostano a unità, il lotto si divide se ne sposti una parte", () => {
+  const inventory = [lot("g", { units: 12 }), lot("h", { units: 5, createdAt: "2026-11-05T10:00:00Z" }), roll("a")];
+  const ctx = (body) => ({ inventory, bays: BAYS, body: { op: "move-units", ...body }, user, makePiece, newId: () => `e${++seq}` });
+
+  const all = applyMagazzinoOp(ctx({ ids: ["g"], count: 12, location: "A1-1", unit: "secchi" }));
+  assert.equal(all.error, undefined);
+  assert.equal(all.inventory.length, 3, "tutto il lotto: nessun lotto nuovo");
+  assert.equal(all.inventory.find((x) => x.id === "g").location, "A1-1");
+  assert.equal(inventory[0].location, "", "l'inventario di partenza non va toccato");
+  assert.equal(all.message, "12 secchi in A1-1.");
+  assert.equal(all.log[0].text, "Colla bicomponente: 12 secchi da senza campata a A1-1");
+  assert.deepEqual(all.log[0].locs, ["A1-1"]);
+
+  const part = applyMagazzinoOp(ctx({ ids: ["g", "h"], count: 15, location: "A1-2", unit: "secchi" }));
+  assert.equal(part.error, undefined);
+  assert.equal(part.inventory.length, 4, "il secondo lotto si divide");
+  const g = part.inventory.find((x) => x.id === "g"); const h = part.inventory.find((x) => x.id === "h");
+  const split = part.inventory.find((x) => !["g", "h", "a"].includes(x.id));
+  assert.equal(g.location, "A1-2"); assert.equal(g.units, 12);
+  assert.equal(h.location, ""); assert.equal(h.units, 2, "nel posto di prima restano 2");
+  assert.equal(split.location, "A1-2"); assert.equal(split.units, 3);
+  assert.equal(split.product, "Colla bicomponente"); assert.equal(split.createdAt, "2026-11-05T10:00:00Z");
+  assert.deepEqual(part.changed.map((x) => x.id).sort(), ["g", "h", split.id].sort());
+  assert.equal(part.log.length, 1);
+  assert.equal(part.log[0].text, "Colla bicomponente: 15 secchi da senza campata a A1-2");
+  assert.ok(part.log[0].ids.includes(split.id));
+
+  assert.equal(applyMagazzinoOp(ctx({ ids: ["g", "h"], count: 18, location: "A1-2" })).error, "not_enough_units");
+  assert.equal(applyMagazzinoOp(ctx({ ids: ["g", "h"], count: 18, location: "A1-2" })).available, 17);
+  assert.equal(applyMagazzinoOp(ctx({ ids: ["g"], count: 0, location: "A1-2" })).error, "invalid_count");
+  assert.equal(applyMagazzinoOp(ctx({ ids: ["g"], count: 1.5, location: "A1-2" })).error, "invalid_count");
+  assert.equal(applyMagazzinoOp(ctx({ ids: ["a"], count: 1, location: "A1-2" })).error, "piece_not_found", "i rotoli si spostano con «move»");
+  assert.equal(applyMagazzinoOp(ctx({ ids: ["g"], count: 1, location: "Q9" })).error, "unknown_bay");
+  const mixed = [...inventory, lot("p", { product: "Picchetti a U", units: 100 })];
+  assert.equal(applyMagazzinoOp({ ...ctx({ ids: ["g", "p"], count: 2, location: "A1-1" }), inventory: mixed }).error, "mixed_products");
+  const committed = [lot("k", { pieceState: "impegnato" })];
+  assert.equal(applyMagazzinoOp({ ...ctx({ ids: ["k"], count: 1, location: "A1-1" }), inventory: committed }).error, "piece_committed");
+  const there = applyMagazzinoOp({ ...ctx({ ids: ["g"], count: 2, location: "A1-1" }), inventory: [lot("g", { location: "A1-1" })] });
+  assert.equal(there.inventory, undefined);
+  assert.equal(there.message, "Era già lì.");
+});
+
+test("API: lo spostamento degli accessori salva il lotto nuovo e lo stato li mostra", async () => {
+  const { api, docs, saved } = makeApi();
+  docs.set("magazzino_campate", { version: 1, bays: BAYS });
+  const store = { inventory: [lot("g", { units: 10 })] };
+  const res = fakeRes();
+  await api({ method: "POST", body: { op: "move-units", ids: ["g"], count: 4, location: "A1-1", unit: "secchi" } }, res, new URL("http://x/api/magazzino/op"), { store, user });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(store.inventory.length, 2);
+  assert.deepEqual(res.body.lots.map((x) => [x.u, x.loc]).sort(), [[4, "A1-1"], [6, ""]]);
+  assert.equal(saved.at(-1).changed.length, 2);
+  assert.equal(res.body.message, "4 secchi in A1-1.");
 });
