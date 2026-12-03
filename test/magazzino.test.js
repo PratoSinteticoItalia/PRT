@@ -597,3 +597,109 @@ test("API: lo spostamento degli accessori salva il lotto nuovo e lo stato li mos
   assert.equal(saved.at(-1).changed.length, 2);
   assert.equal(res.body.message, "4 secchi in A1-1.");
 });
+
+// Fase 3: conta per campata e taglio fuori ordine (3 dic 2026)
+test("campate: la data dell'ultima conta resta nel documento", () => {
+  const doc = normalizeMagazzinoBays({ version: 1, bays: [{ id: "A1", countedAt: "2026-12-03T10:00:00.000Z", countedBy: "Mario" }, { id: "A2", countedAt: "ieri" }] });
+  assert.equal(doc.bays[0].countedAt, "2026-12-03T10:00:00.000Z");
+  assert.equal(doc.bays[0].countedBy, "Mario");
+  assert.equal(doc.bays[1].countedAt, undefined, "una data non valida si scarta");
+});
+
+test("conta: tutto giusto segna solo la data; quello che manca resta senza campata o esce", () => {
+  const now = "2026-12-03T18:00:00.000Z";
+  const inventory = [
+    roll("a", { location: "A1-1" }), roll("b", { location: "A1-1" }), roll("c", { location: "A1-1" }),
+    roll("r", { location: "A1-1", pieceType: "residuo", length: 7.5, code: "R10001" }),
+    roll("t", { location: "A1-1", pieceState: "impegnato", length: 6 }),
+    roll("x", { location: "A1-2" }),
+  ];
+  const ctx = (body) => ({ inventory, bays: BAYS, body: { op: "count", bay: "A1-1", ...body }, user, now, makePiece, newId: () => `e${++seq}` });
+
+  const ok = applyMagazzinoOp(ctx({ rolls: [{ ids: ["a", "b", "c"], found: 3 }], pieces: [{ id: "r", found: true }] }));
+  assert.equal(ok.error, undefined);
+  assert.equal(ok.inventory, undefined, "niente da cambiare nell'inventario");
+  assert.equal(ok.bays.find((bay) => bay.id === "A1-1").countedAt, now);
+  assert.equal(ok.bays.find((bay) => bay.id === "A1-1").countedBy, "Mario");
+  assert.equal(ok.bays.find((bay) => bay.id === "A1-2").countedAt, undefined);
+  assert.equal(ok.log[0].text, "Conta di A1-1: tutto giusto");
+  assert.equal(ok.message, "Conta salvata: tutto giusto.");
+
+  const loose = applyMagazzinoOp(ctx({ rolls: [{ ids: ["a", "b", "c", "x", "t"], found: 1 }], pieces: [{ id: "r", found: false }] }));
+  assert.equal(loose.inventory.length, inventory.length);
+  assert.deepEqual(loose.inventory.filter((p) => p.location === "" ).map((p) => p.id).sort(), ["b", "c", "r"]);
+  assert.equal(loose.inventory.find((p) => p.id === "x").location, "A1-2", "un pezzo di un'altra campata non si tocca");
+  assert.equal(loose.inventory.find((p) => p.id === "t").location, "A1-1", "gli impegnati non si contano");
+  assert.deepEqual(loose.log.map((e) => e.text), [
+    "Conta di A1-1: Tasso 40 mm 2 × 25 m: contata 1 invece di 3 → 2 bobine senza campata",
+    "Conta di A1-1: residuo Tasso 40 mm 2 × 7,5 m (R10001) non trovato → senza campata",
+  ]);
+  assert.equal(loose.message, "Conta salvata: 2 differenze sistemate.");
+
+  const gone = applyMagazzinoOp(ctx({ missing: "togli", rolls: [{ ids: ["a", "b", "c"], found: 2 }], pieces: [{ id: "r", found: false }] }));
+  assert.deepEqual(gone.removed.sort(), ["c", "r"]);
+  assert.equal(gone.inventory.length, inventory.length - 2);
+  assert.equal(gone.log[0].text, "Conta di A1-1: Tasso 40 mm 2 × 25 m: contate 2 invece di 3 → 1 bobina tolta dall'inventario");
+  assert.equal(gone.log[1].text, "Conta di A1-1: residuo Tasso 40 mm 2 × 7,5 m (R10001) non trovato → tolto dall'inventario");
+
+  assert.equal(applyMagazzinoOp(ctx({ rolls: [{ ids: ["a"], found: -1 }] })).error, "invalid_count");
+  assert.equal(applyMagazzinoOp(ctx({ rolls: [{ ids: ["a"], found: "tre" }] })).error, "invalid_count");
+  assert.equal(applyMagazzinoOp({ ...ctx({}), body: { op: "count", bay: "Q9" } }).error, "unknown_bay");
+  const empty = applyMagazzinoOp({ ...ctx({}), body: { op: "count", bay: "TERRA" } });
+  assert.equal(empty.log[0].text, "Conta di TERRA: tutto giusto (vuota)");
+});
+
+test("conta: quelle in più si prendono dai pezzi uguali senza campata", () => {
+  const inventory = [roll("a", { location: "A1-1" }), roll("l1"), roll("l2", { length: 20 }), roll("l3")];
+  const result = applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "count", bay: "A1-1", rolls: [{ ids: ["a"], found: 4 }] }, user, makePiece });
+  assert.deepEqual(result.changed.map((p) => p.id).sort(), ["l1", "l3"], "solo quelli della stessa misura");
+  assert.equal(result.inventory.find((p) => p.id === "l2").location, "");
+  assert.equal(result.log[0].text, "Conta di A1-1: Tasso 40 mm 2 × 25 m: contate 4 invece di 1 → 2 bobine da senza campata a A1-1; 1 bobina in più non è in inventario");
+});
+
+test("conta: accessori in unità, di meno (senza campata o fuori) e di più", () => {
+  const inventory = [lot("g", { location: "A1-1", units: 12 }), lot("h", { units: 5 })];
+  const ctx = (body) => ({ inventory, bays: BAYS, body: { op: "count", bay: "A1-1", ...body }, user, makePiece, newId: () => `e${++seq}` });
+  const unit = { one: "secchio", many: "secchi" };
+
+  const less = applyMagazzinoOp(ctx({ acc: [{ ids: ["g"], found: 10, unit }] }));
+  assert.equal(less.inventory.find((p) => p.id === "g").units, 10);
+  const split = less.inventory.find((p) => !["g", "h"].includes(p.id));
+  assert.equal(split.units, 2); assert.equal(split.location, "");
+  assert.equal(less.log[0].text, "Conta di A1-1: Colla bicomponente: contati 10 secchi invece di 12 → 2 secchi senza campata");
+
+  const out = applyMagazzinoOp(ctx({ missing: "togli", acc: [{ ids: ["g"], found: 9, unit }] }));
+  assert.equal(out.inventory.length, 2);
+  assert.equal(out.inventory.find((p) => p.id === "g").units, 9);
+  const none = applyMagazzinoOp(ctx({ missing: "togli", acc: [{ ids: ["g"], found: 0, unit }] }));
+  assert.deepEqual(none.removed, ["g"]);
+
+  const more = applyMagazzinoOp(ctx({ acc: [{ ids: ["g"], found: 15, unit }] }));
+  const moved = more.inventory.filter((p) => p.location === "A1-1").reduce((sum, p) => sum + p.units, 0);
+  assert.equal(moved, 15);
+  assert.equal(more.inventory.find((p) => p.id === "h").units, 2, "dal lotto senza campata ne restano 2");
+  assert.equal(more.log[0].text, "Conta di A1-1: Colla bicomponente: contati 15 secchi invece di 12 → 3 secchi da senza campata a A1-1");
+});
+
+test("taglio fuori ordine: il pezzo si accorcia e resta dov'è con la sua etichetta", () => {
+  const inventory = [roll("a", { location: "A1-1" }), roll("r", { pieceType: "residuo", length: 7.5, code: "R10002", location: "A1-2" }), roll("t", { pieceState: "impegnato" })];
+  const ctx = (body) => ({ inventory, bays: BAYS, body: { op: "cut", ...body }, user });
+  const whole = applyMagazzinoOp(ctx({ id: "a", length: 3, reason: "Campioni" }));
+  assert.equal(whole.error, undefined);
+  const a = whole.inventory.find((p) => p.id === "a");
+  assert.equal(a.length, 22); assert.equal(a.sqm, 44); assert.equal(a.location, "A1-1");
+  assert.equal(magazzinoPieceType(a), "residuo", "una bobina tagliata diventa un residuo");
+  assert.equal(whole.log[0].text, "Tagliati 3 m da bobina Tasso 40 mm 2 × 25 m · Campioni · resta 2 × 22 m in A1-1");
+  assert.equal(whole.message, "Tagliato: restano 2 × 22 m.");
+  assert.equal(inventory[0].length, 25, "l'inventario di partenza non va toccato");
+
+  const res = applyMagazzinoOp(ctx({ id: "r", length: "2,5", reason: "Rovinato", note: "bagnato" }));
+  const r = res.inventory.find((p) => p.id === "r");
+  assert.equal(r.length, 5); assert.equal(r.code, "R10002"); assert.equal(r.location, "A1-2");
+  assert.match(res.log[0].text, /\(R10002\) · Rovinato: bagnato · resta 2 × 5 m in A1-2$/);
+
+  assert.equal(applyMagazzinoOp(ctx({ id: "a", length: 0 })).error, "invalid_cut");
+  assert.equal(applyMagazzinoOp(ctx({ id: "a", length: 25 })).error, "cut_too_long");
+  assert.equal(applyMagazzinoOp(ctx({ id: "t", length: 1 })).error, "piece_committed");
+  assert.equal(applyMagazzinoOp(ctx({ id: "zz", length: 1 })).error, "piece_not_found");
+});
