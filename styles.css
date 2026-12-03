@@ -31353,14 +31353,35 @@ button.crm-status-popover-item { width: 100%; text-align: left; font: inherit; b
 #warehouse .mz-loadrow { display: grid; grid-template-columns: minmax(0, 1.7fr) 72px 72px 72px minmax(0, 1fr) 40px; gap: 8px; align-items: end; padding: 8px 0; border-top: 1px solid var(--ui-line); }
 #warehouse .mz-x { padding: 8px 0; font-size: 16px; line-height: 1; }
 #warehouse .mz-help ol { margin: 0; padding-left: 18px; }
-#warehouse .mz-sheet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 1.2%; max-width: 520px; aspect-ratio: 210 / 297; overflow: hidden; padding: 4.6% 2.2%; border: 1px solid var(--ui-line); border-radius: 6px; background: #fff; }
-#warehouse .mz-lab { display: flex; align-items: center; gap: 5%; min-width: 0; aspect-ratio: 63.5 / 38.1; overflow: hidden; padding: 0 4%; border: 1px dashed #c9cec7; border-radius: 4px; color: #111; }
+#warehouse .mz-sheet { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 7), auto); align-content: start; container-type: inline-size; max-width: 520px; aspect-ratio: 210 / 297; overflow: hidden; border: 1px solid var(--ui-line); border-radius: 6px; background: #fff; }
+#warehouse .mz-lab { display: flex; align-items: center; gap: 5%; min-width: 0; aspect-ratio: var(--lw, 63.5) / var(--lh, 38.1); overflow: hidden; padding: 0 4%; border: 1px dashed #c9cec7; border-radius: 4px; color: #111; }
 #warehouse .mz-lab.is-skip { background: repeating-linear-gradient(45deg, #f2f2f2 0 4px, #fff 4px 8px); }
 #warehouse .mz-lab svg { flex: none; width: 44%; height: auto; }
 #warehouse .mz-lab-t { min-width: 0; line-height: 1.15; }
-#warehouse .mz-lab-t b { display: block; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: clamp(9px, 1.4vw, 15px); }
-#warehouse .mz-lab-t span { display: block; overflow: hidden; font-size: clamp(6px, .9vw, 9px); text-overflow: ellipsis; white-space: nowrap; }
-#warehouse .mz-lab-t span.is-floor { margin-top: 2px; color: #111; font-size: clamp(8px, 1.1vw, 11px); font-weight: 700; }
+#warehouse .mz-lab-t b { display: block; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 2.9cqw; }
+#warehouse .mz-lab-t span { display: block; overflow: hidden; font-size: 1.6cqw; text-overflow: ellipsis; white-space: nowrap; }
+#warehouse .mz-lab-t span.is-floor { margin-top: 2px; color: #111; font-size: 2.1cqw; font-weight: 700; }
+/* Grandi (4 per foglio): in piedi, QR in alto e codice enorme sotto */
+#warehouse .mz-sheet.is-big .mz-lab { flex-direction: column; justify-content: flex-start; gap: 0; padding: 6.5% 6% 0; text-align: center; }
+#warehouse .mz-sheet.is-big .mz-lab svg { width: 75%; }
+#warehouse .mz-sheet.is-big .mz-lab-t { width: 100%; line-height: 1; }
+#warehouse .mz-sheet.is-big .mz-lab-t b { margin-top: 2%; font-family: Helvetica, Arial, sans-serif; font-size: 15cqw; font-weight: 800; }
+#warehouse .mz-sheet.is-big .mz-lab-t span.is-floor { margin-top: 1.5cqw; font-size: 4.6cqw; }
+#warehouse .mz-sheet.is-big .mz-lab-t span { margin-top: 1.4cqw; color: #555; font-size: 1.8cqw; }
+/* Medie (8 per foglio): coricate, QR a sinistra */
+#warehouse .mz-sheet.is-mid .mz-lab { gap: 4%; padding: 0 3% 0 6.5%; }
+#warehouse .mz-sheet.is-mid .mz-lab svg { width: 53%; }
+#warehouse .mz-sheet.is-mid .mz-lab-t { flex: 1 1 auto; line-height: 1.05; text-align: center; }
+#warehouse .mz-sheet.is-mid .mz-lab-t b { font-family: Helvetica, Arial, sans-serif; font-size: 10cqw; font-weight: 800; }
+#warehouse .mz-sheet.is-mid .mz-lab-t span.is-floor { font-size: 3cqw; }
+#warehouse .mz-sheet.is-mid .mz-lab-t span { margin-top: 1cqw; color: #555; font-size: 1.4cqw; white-space: normal; }
+/* Scelta del formato */
+#warehouse .mz-fmts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 10px; }
+#warehouse .mz-fmt { display: flex; flex-direction: column; gap: 2px; padding: 9px 10px; border: 1px solid var(--ui-line-strong); border-radius: 10px; background: #fff; color: var(--ui-muted); font: inherit; font-size: 11.5px; text-align: left; cursor: pointer; }
+#warehouse .mz-fmt b { color: var(--ui-text); font-size: 14px; }
+#warehouse .mz-fmt b em { margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: var(--mz-ok-soft); color: var(--mz-ok); font-size: 10.5px; font-style: normal; font-weight: 700; }
+#warehouse .mz-fmt:hover { border-color: var(--ui-text); }
+#warehouse .mz-fmt.is-sel { border-color: var(--mz-ok); background: var(--mz-ok-soft); box-shadow: inset 0 0 0 1px var(--mz-ok); }
 #warehouse .mz-f-label { margin: 12px 0 4px; color: #4a554d; font-size: 12px; font-weight: 600; }
 /* Disegno della parete nel modulo «Crea le campate di una parete» */
 #warehouse .mz-wall { margin: 12px 0 4px; overflow-x: auto; }
@@ -31584,6 +31605,5 @@ button.crm-status-popover-item { width: 100%; text-align: left; font: inherit; b
   #warehouse .mz-cand.is-put { grid-template-columns: minmax(0, 1fr); }
   #warehouse .mz-cand.is-put .mz-tight { justify-content: flex-start; }
   #warehouse .mz :is(input, select) { font-size: 16px; }
-  #warehouse .mz-lab-t b { font-size: clamp(9px, 2.3vw, 15px); }
-  #warehouse .mz-lab-t span { font-size: clamp(6px, 1.35vw, 9px); }
+  #warehouse .mz-fmts { grid-template-columns: minmax(0, 1fr); }
 }

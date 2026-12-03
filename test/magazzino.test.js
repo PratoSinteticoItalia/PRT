@@ -12,7 +12,7 @@ import {
   normalizeBayId,
   normalizeMagazzinoBays,
 } from "../lib/magazzino.js";
-import { isForSamples, magazzinoTabOf, modelRoute, wallBays, nextFreeLetter, bayGroupOf, wallLayout } from "../lib/magazzino-view.js";
+import { isForSamples, magazzinoTabOf, modelRoute, wallBays, nextFreeLetter, bayGroupOf, wallLayout, LABEL_FORMATS, perSheet, buildLabelsPdf } from "../lib/magazzino-view.js";
 
 let seq = 0;
 const makePiece = (base) => ({ id: `n${++seq}`, sqm: base.width * base.length, ...base });
@@ -365,4 +365,36 @@ test("schema della parete: colonne = campate, righe = piani; il resto va tra le 
   assert.equal(wallLayout([{ id: "TERRA", name: "A terra" }]), null);
   assert.equal(wallLayout([{ id: "A1-1", name: "Scaffale A" }]), null);
   assert.equal(wallLayout([]), null);
+});
+
+test("etichette delle campate: i tre formati stanno su un A4 e il QR ha il bordo bianco", () => {
+  assert.deepEqual(Object.keys(LABEL_FORMATS), ["big", "mid", "small"]);
+  assert.deepEqual(Object.values(LABEL_FORMATS).map(perSheet), [4, 8, 21]);
+  for (const F of Object.values(LABEL_FORMATS)) {
+    assert.ok(F.x0 + (F.cols - 1) * F.dx + F.w <= 210.01, `${F.label}: troppo larga`);
+    assert.ok(F.y0 + (F.rows - 1) * F.dy + F.h <= 297.01, `${F.label}: troppo alta`);
+    assert.ok(F.qr < F.w && F.qr < F.h);
+  }
+  assert.ok(LABEL_FORMATS.big.qr >= 2.5 * LABEL_FORMATS.small.qr, "le grandi devono avere un QR molto più grande");
+});
+
+test("etichette delle campate: PDF a fogli pieni, senza quadratini sparsi", () => {
+  // jsPDF finto: conta pagine, rettangoli e scritte.
+  const calls = { pages: 1, rects: 0, texts: [] };
+  class FakePdf {
+    addPage() { calls.pages += 1; }
+    setFillColor() {} setTextColor() {} setFont() {} setFontSize(n) { this.size = n; }
+    getTextWidth(t) { return String(t).length * (this.size || 10) * 0.2; }
+    splitTextToSize(t) { return [t]; }
+    rect() { calls.rects += 1; }
+    text(t) { calls.texts.push(Array.isArray(t) ? t.join(" ") : t); }
+    output() { return new ArrayBuffer(8); }
+  }
+  // QR finto 3×3 con una riga tutta nera: diventa un solo rettangolo.
+  const qr = () => ({ getModuleCount: () => 3, isDark: (r, c) => r === 0 || (r === 2 && c === 1) });
+  const items = Array.from({ length: 5 }, (_, i) => ({ url: `u${i}`, big: `A${i + 1}`, l1: "Parete · campata 1", l2: i % 2 ? "sopra" : "sotto" }));
+  buildLabelsPdf(items, 1, LABEL_FORMATS.big, { jsPDF: FakePdf, qr });
+  assert.equal(calls.pages, 2); // 4 per foglio: la quinta va sul secondo
+  assert.equal(calls.rects, 5 * 2); // riga nera unita + il quadratino in basso
+  assert.ok(calls.texts.includes("A1") && calls.texts.includes("SOTTO") && calls.texts.includes("SOPRA"));
 });
