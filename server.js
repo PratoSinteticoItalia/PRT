@@ -808,6 +808,20 @@ async function getPgPool() {
   pgPool.on("error", (err) => {
     console.error("[pg-pool] client error (handled):", err?.message || err);
   });
+  // Il gestore qui sopra copre solo le connessioni ferme nel pool: mentre una
+  // connessione è in prestito (pool.connect(), per esempio il lucchetto di
+  // withApiStateLock che resta aperto per tutto il salvataggio) pg-pool toglie
+  // il suo ascoltatore. Se in quel momento il database chiude le connessioni
+  // ("Connection terminated unexpectedly", visto il 3 dic 2026 su Render), la
+  // connessione emette 'error' senza nessuno in ascolto e Node spegne tutto il
+  // server (502 per tutti). Un ascoltatore fisso su ogni connessione nuova
+  // tiene in piedi il processo; la query in corso fallisce comunque col suo
+  // errore e al release() pg-pool scarta la connessione rotta.
+  pgPool.on("connect", (client) => {
+    client.on("error", (err) => {
+      console.error("[pg-pool] connessione in uso chiusa dal database (gestito):", err?.message || err);
+    });
+  });
   return pgPool;
 }
 
@@ -14604,6 +14618,7 @@ async function handleApi(req, res, url) {
         "external-sync-bypasses-fifo-write-queue",
         "commit-response-includes-full-debug-snapshot",
         "pg-pool-idle-error-no-longer-crashes",
+        "pg-checked-out-client-error-no-longer-crashes",
         "gzip-session-responses",
         "ttl-cache-all-db-queries",
         "skip-reconcile-mem-reconciled-flag",
@@ -22981,6 +22996,30 @@ const server = createServer(async (req, res) => {
 // processo esce con status 1). Resta tracciata nei log di Render.
 process.on("unhandledRejection", (reason) => {
   console.error("[process] promessa rifiutata non gestita (server mantenuto attivo):", reason?.stack || reason);
+});
+
+// Seconda rete, stretta: solo un errore di connessione emesso dalla libreria
+// pg (database che chiude o resetta la connessione) non spegne il server.
+// Qualunque altro errore non gestito si comporta come prima: log ed uscita.
+function isPgConnectionDropError(err) {
+  if (!err || typeof err !== "object") return false;
+  const stack = String(err.stack || "");
+  if (!/[\\/]node_modules[\\/]pg(-pool)?[\\/]/.test(stack)) return false;
+  const code = String(err.code || "").toUpperCase();
+  const message = String(err.message || "").toLowerCase();
+  return ["ECONNRESET", "EPIPE", "ETIMEDOUT", "57P01", "57P02", "57P03"].includes(code)
+    || message.includes("connection terminated")
+    || message.includes("terminating connection")
+    || message.includes("server closed the connection");
+}
+
+process.on("uncaughtException", (err, origin) => {
+  if (isPgConnectionDropError(err)) {
+    console.error("[process] connessione al database chiusa (server mantenuto attivo):", err?.message || err);
+    return;
+  }
+  console.error(`[process] errore non gestito (${origin}), il server si ferma:`, err?.stack || err);
+  process.exit(1);
 });
 
 // Servizi in background che dipendono dallo schema relazionale (lettore email
