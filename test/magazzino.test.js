@@ -11,8 +11,10 @@ import {
   magazzinoPieceType,
   normalizeBayId,
   normalizeMagazzinoBays,
+  normalizeResidueCode,
+  RESIDUE_CODE_FIRST,
 } from "../lib/magazzino.js";
-import { isForSamples, magazzinoTabOf, modelRoute, wallBays, nextFreeLetter, bayGroupOf, wallLayout, LABEL_FORMATS, perSheet, buildLabelsPdf } from "../lib/magazzino-view.js";
+import { isForSamples, magazzinoTabOf, modelRoute, wallBays, nextFreeLetter, bayGroupOf, wallLayout, LABEL_FORMATS, perSheet, buildLabelsPdf, normalizeResidueCode as viewCode, codeRange, RESIDUE_LABEL_FORMATS } from "../lib/magazzino-view.js";
 
 let seq = 0;
 const makePiece = (base) => ({ id: `n${++seq}`, sqm: base.width * base.length, ...base });
@@ -397,4 +399,124 @@ test("etichette delle campate: PDF a fogli pieni, senza quadratini sparsi", () =
   assert.equal(calls.pages, 2); // 4 per foglio: la quinta va sul secondo
   assert.equal(calls.rects, 5 * 2); // riga nera unita + il quadratino in basso
   assert.ok(calls.texts.includes("A1") && calls.texts.includes("SOTTO") && calls.texts.includes("SOPRA"));
+});
+
+// Etichette dei residui (3 dic 2026): fogli di codici nuovi, assegnati alla
+// prima scansione; un codice stampato non torna mai uguale su un altro foglio.
+test("codici dei residui: si scrivono come si vuole, diventano R + 5 cifre", () => {
+  for (const fn of [normalizeResidueCode, viewCode]) {
+    assert.equal(fn(" r 10001 "), "R10001");
+    assert.equal(fn("10002"), "R10002");
+    assert.equal(fn("R123"), "");
+    assert.equal(fn("A1"), "");
+    assert.equal(fn(""), "");
+  }
+  assert.deepEqual(codeRange("R10019", 3), ["R10019", "R10020", "R10021"]);
+  assert.equal(RESIDUE_CODE_FIRST, 10001);
+  assert.deepEqual(RESIDUE_LABEL_FORMATS, ["small", "mid"]);
+  assert.equal(normalizeMagazzinoBays({ bays: [] }).codeNext, 10001);
+  assert.equal(normalizeMagazzinoBays({ bays: [], codeNext: 10022 }).codeNext, 10022);
+  assert.equal(normalizeMagazzinoBays({ bays: [], codeNext: 5 }).codeNext, 10001);
+});
+
+test("stampa dei codici: prenota il blocco successivo, mai due volte gli stessi", () => {
+  const first = applyMagazzinoOp({ inventory: [], bays: BAYS, codeNext: 10001, body: { op: "codes-reserve", count: 21 }, user });
+  assert.deepEqual(first.codes, { from: "R10001", to: "R10021", count: 21 });
+  assert.equal(first.codeNext, 10022);
+  assert.equal(first.log[0].kind, "etichette");
+  assert.equal(first.log[0].text, "Stampate 21 etichette per i residui: R10001–R10021");
+  const second = applyMagazzinoOp({ inventory: [], bays: BAYS, codeNext: first.codeNext, body: { op: "codes-reserve", count: 1 }, user });
+  assert.deepEqual(second.codes, { from: "R10022", to: "R10022", count: 1 });
+  for (const count of [0, 211, 2.5, "x"]) {
+    assert.equal(applyMagazzinoOp({ inventory: [], bays: BAYS, codeNext: 10001, body: { op: "codes-reserve", count }, user }).error, "invalid_count");
+  }
+  assert.equal(applyMagazzinoOp({ inventory: [], bays: BAYS, codeNext: 99990, body: { op: "codes-reserve", count: 21 }, user }).error, "codes_exhausted");
+});
+
+test("etichetta su un residuo: attacca, cambia, stacca; mai su due residui né sulle bobine intere", () => {
+  const inventory = [
+    roll("w", { location: "A1-1" }),
+    roll("r1", { pieceType: "residuo", length: 7.5, location: "A1-1" }),
+    roll("r2", { pieceType: "residuo", length: 3, location: "TERRA", code: "R10002" }),
+    roll("gone", { pieceType: "residuo", length: 4, pieceState: "evaso", code: "R10003" }),
+  ];
+  const ctx = (body) => applyMagazzinoOp({ inventory, bays: BAYS, codeNext: 10022, body, user });
+
+  const put = ctx({ op: "label", id: "r1", code: "10001" });
+  assert.equal(put.changed[0].code, "R10001");
+  assert.equal(put.inventory[1].code, "R10001");
+  assert.equal(put.log[0].kind, "etichetta");
+  assert.equal(put.log[0].text, "Etichetta R10001 attaccata al residuo Tasso 40 mm 2 × 7,5 m · A1-1");
+  assert.deepEqual(put.log[0].ids, ["r1"]);
+  assert.equal(put.message, "Fatto: il residuo ora è R10001.");
+
+  const used = ctx({ op: "label", id: "r1", code: "R10002" });
+  assert.equal(used.error, "code_in_use");
+  assert.equal(used.id, "r2");
+  // Il codice di un pezzo già uscito si può riusare.
+  assert.equal(ctx({ op: "label", id: "r1", code: "R10003" }).changed[0].code, "R10003");
+
+  const changed = ctx({ op: "label", id: "r2", code: "R10010" });
+  assert.equal(changed.log[0].text, "Etichetta cambiata R10002 → R10010: residuo Tasso 40 mm 2 × 3 m · TERRA");
+  const removed = ctx({ op: "label", id: "r2", code: "" });
+  assert.equal(removed.changed[0].code, "");
+  assert.equal(removed.log[0].text, "Etichetta R10002 staccata dal residuo Tasso 40 mm 2 × 3 m · TERRA");
+  assert.equal(removed.message, "Etichetta staccata.");
+
+  assert.equal(ctx({ op: "label", id: "w", code: "R10001" }).error, "label_not_residue");
+  assert.equal(ctx({ op: "label", id: "r1", code: "R10022" }).error, "code_not_printed");
+  assert.equal(ctx({ op: "label", id: "r1", code: "R00042" }).error, "code_not_printed");
+  assert.equal(ctx({ op: "label", id: "r1", code: "ciao" }).error, "invalid_code");
+  assert.equal(ctx({ op: "label", id: "r2", code: "R10002" }).error, "same_code");
+  assert.equal(ctx({ op: "label", id: "r1", code: "" }).error, "nothing_changed");
+  assert.equal(ctx({ op: "label", id: "nope", code: "R10001" }).error, "piece_not_found");
+  assert.equal(inventory[1].code, "", "l'inventario di partenza non cambia");
+});
+
+test("API: i codici stampati restano nel documento delle campate, le campate non li azzerano", async () => {
+  const { api, docs, saved } = makeApi();
+  const store = { inventory: [roll("r1", { pieceType: "residuo", length: 6, location: "" })] };
+  const opUrl = new URL("http://x/api/magazzino/op");
+
+  const reserve = fakeRes();
+  await api({ method: "POST", body: { op: "codes-reserve", count: 21 } }, reserve, opUrl, { store, user });
+  assert.equal(reserve.status, 200);
+  assert.deepEqual(reserve.body.codes, { from: "R10001", to: "R10021", count: 21 });
+  assert.equal(reserve.body.codeNext, 10022);
+  assert.equal(docs.get("magazzino_campate").codeNext, 10022);
+  assert.equal(saved.length, 0, "prenotare i codici non riscrive l'inventario");
+
+  const bays = fakeRes();
+  await api({ method: "POST", body: { op: "bays-add", bays: [{ id: "B1" }] } }, bays, opUrl, { store, user });
+  assert.equal(docs.get("magazzino_campate").codeNext, 10022, "creare campate non fa ripartire i codici");
+
+  const again = fakeRes();
+  await api({ method: "POST", body: { op: "codes-reserve", count: 1 } }, again, opUrl, { store, user });
+  assert.equal(again.body.codes.from, "R10022");
+
+  const label = fakeRes();
+  await api({ method: "POST", body: { op: "label", id: "r1", code: "R10005" } }, label, opUrl, { store, user });
+  assert.equal(label.status, 200);
+  assert.equal(store.inventory[0].code, "R10005");
+  assert.equal(saved.at(-1).changed[0].code, "R10005");
+  assert.equal(label.body.pieces[0].code, "R10005");
+});
+
+test("etichette dei residui nel PDF: codice grande e QR verso /magazzino#r-<codice>", () => {
+  const texts = []; const urls = [];
+  class FakePdf {
+    constructor() { this.pages = 1; }
+    setFillColor() {} setTextColor() {} setFont() {} setFontSize() {}
+    getTextWidth(t) { return String(t).length * 2; }
+    rect() {} addPage() { this.pages += 1; }
+    splitTextToSize(t) { return [String(t)]; }
+    text(t) { texts.push([].concat(t).join(" ")); }
+    output() { return new ArrayBuffer(8); }
+  }
+  const qr = (url) => { urls.push(url); return { getModuleCount: () => 21, isDark: (r, c) => (r + c) % 3 === 0 }; };
+  const items = codeRange("R10001", 2).map((code) => ({ url: `https://portale.example/magazzino#r-${code}`, big: code, l1: "Residuo", l2: "Attaccala al tubo", foot: "e inquadrala" }));
+  buildLabelsPdf(items, 1, LABEL_FORMATS.small, { jsPDF: FakePdf, qr });
+  assert.deepEqual(urls, ["https://portale.example/magazzino#r-R10001", "https://portale.example/magazzino#r-R10002"]);
+  assert.ok(texts.includes("R10001") && texts.includes("R10002"));
+  assert.ok(texts.includes("Attaccala al tubo"));
 });
