@@ -12,7 +12,7 @@ import {
   normalizeBayId,
   normalizeMagazzinoBays,
 } from "../lib/magazzino.js";
-import { isForSamples, magazzinoTabOf, wallBays, nextFreeLetter, bayGroupOf, wallLayout } from "../lib/magazzino-view.js";
+import { isForSamples, magazzinoTabOf, modelRoute, wallBays, nextFreeLetter, bayGroupOf, wallLayout } from "../lib/magazzino-view.js";
 
 let seq = 0;
 const makePiece = (base) => ({ id: `n${++seq}`, sqm: base.width * base.length, ...base });
@@ -318,9 +318,11 @@ test("bobina intera o residuo: stessa regola del gestionale", () => {
 });
 
 test("schede di Inventario e residui per campioni", () => {
-  assert.equal(magazzinoTabOf("home"), "campate");
-  assert.equal(magazzinoTabOf("c-A1-1"), "campate");
-  assert.equal(magazzinoTabOf("p-123"), "campate");
+  assert.equal(magazzinoTabOf("home"), "magazzino");
+  assert.equal(magazzinoTabOf("c-A1-1"), "magazzino");
+  assert.equal(magazzinoTabOf(modelRoute("Cedro 40 mm")), "magazzino");
+  assert.equal(modelRoute("Erba & Co"), "m-Erba%20%26%20Co");
+  assert.equal(magazzinoTabOf("p-123"), "magazzino");
   assert.equal(magazzinoTabOf("carico"), "carico");
   assert.equal(magazzinoTabOf("campate"), "etichette");
   assert.equal(isForSamples("residuo", 0.3), true);

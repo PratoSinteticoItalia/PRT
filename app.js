@@ -1,15 +1,15 @@
-import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261203-20261203-schema-mq-modello";
-import { translateItToEn } from "./lib/i18n-en.js?v=20261203-20261203-schema-mq-modello";
-import { createDomTranslator } from "./lib/i18n-dom.js?v=20261203-20261203-schema-mq-modello";
+import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261203-magazzino-unico";
+import { translateItToEn } from "./lib/i18n-en.js?v=20261203-magazzino-unico";
+import { createDomTranslator } from "./lib/i18n-dom.js?v=20261203-magazzino-unico";
 import {
   isOfflineCacheablePath, offlineCacheKey, newClientRef, outboxBackoffMs, classifyReplayError,
   outboxReadyItems, outboxSummary, kvGet, kvSet, kvClear, outboxAdd, outboxAll, outboxPut, outboxDelete,
-} from "./lib/offline-store.js?v=20261203-20261203-schema-mq-modello";
-import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261203-20261203-schema-mq-modello";
-import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261203-20261203-schema-mq-modello";
-import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261203-20261203-schema-mq-modello";
-import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261203-20261203-schema-mq-modello";
-import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261203-20261203-schema-mq-modello';
+} from "./lib/offline-store.js?v=20261203-magazzino-unico";
+import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261203-magazzino-unico";
+import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261203-magazzino-unico";
+import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261203-magazzino-unico";
+import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261203-magazzino-unico";
+import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261203-magazzino-unico';
 // Matematica denaro (residuo, pagamenti, totali) — unica copia in lib/order-money.js,
 // pura e testata (test/order-money.test.js). Vedi Fase 0 hardening.
 import {
@@ -24,9 +24,9 @@ import {
   getOrderNetSubtotal,
   getOpenBalance,
   getCollectedAmount,
-} from "./lib/order-money.js?v=20261203-20261203-schema-mq-modello";
+} from "./lib/order-money.js?v=20261203-magazzino-unico";
 // Derivazione regione dalla città (i clienti lasciano solo la località).
-import { regionForCity } from "./lib/geo.js?v=20261203-20261203-schema-mq-modello";
+import { regionForCity } from "./lib/geo.js?v=20261203-magazzino-unico";
 // "Questo ordine ha ancora bisogno di azione logistica?" — unica copia in
 // lib/shipping-eligibility.js, pura e testata (test/shipping-eligibility.test.js).
 // Estratta per evitare che badge e bacheca tornino a divergere (vedi commento
@@ -45,7 +45,7 @@ import {
   getShippingStageLane,
   orderNeedsShippingAction,
   ddtOrderHasNumber,
-} from "./lib/shipping-eligibility.js?v=20261203-20261203-schema-mq-modello";
+} from "./lib/shipping-eligibility.js?v=20261203-magazzino-unico";
 // Matematica riparto utili pose — unica copia in lib/profit-split.js, pura e
 // testata (test/profit-split.test.js). Vedi nota in cima a quel file.
 import {
@@ -56,7 +56,7 @@ import {
   isProfitSplitExpenseLineBlank,
   addProfitSplitExpenseLine,
   computeProfitSplitScenario as computeProfitSplitScenarioPure,
-} from "./lib/profit-split.js?v=20261203-20261203-schema-mq-modello";
+} from "./lib/profit-split.js?v=20261203-magazzino-unico";
 // Motore di prezzo del preventivo — unica copia PURA e testata in
 // lib/preventivo-pricing.js (test/preventivo-pricing.test.js). Fase 1 della
 // riscrittura nativa del generatore: primitiva IVA unica (applyIva) condivisa tra
@@ -71,15 +71,15 @@ import {
   ACCESSORIES as PREVENTIVO_ACCESSORIES,
   PRODUCTS as PREVENTIVO_PRODUCTS,
   IVA_RATE as PREVENTIVO_IVA_RATE,
-} from "./lib/preventivo-pricing.js?v=20261203-20261203-schema-mq-modello";
-import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261203-20261203-schema-mq-modello";
-import { inventoryStockValue } from "./lib/inventory-value.js?v=20261203-20261203-schema-mq-modello";
-import { createMagazzinoView, magazzinoTabOf, isForSamples } from "./lib/magazzino-view.js?v=20261203-20261203-schema-mq-modello";
-import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261203-20261203-schema-mq-modello";
-import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261203-20261203-schema-mq-modello";
-import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261203-20261203-schema-mq-modello";
-import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261203-20261203-schema-mq-modello";
-import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261203-20261203-schema-mq-modello";
+} from "./lib/preventivo-pricing.js?v=20261203-magazzino-unico";
+import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261203-magazzino-unico";
+import { inventoryStockValue } from "./lib/inventory-value.js?v=20261203-magazzino-unico";
+import { createMagazzinoView, magazzinoTabOf, modelRoute } from "./lib/magazzino-view.js?v=20261203-magazzino-unico";
+import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261203-magazzino-unico";
+import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261203-magazzino-unico";
+import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261203-magazzino-unico";
+import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261203-magazzino-unico";
+import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261203-magazzino-unico";
 import {
   DEFAULT_SALES_ASSIGNMENTS,
   getSalesAssignmentOptionLabels,
@@ -87,13 +87,13 @@ import {
   normalizeSalesAssignmentFilterValue,
   normalizeSalesAssignmentKey,
   normalizeSalesAssignmentValue,
-} from "./lib/sales-assignment.js?v=20261203-20261203-schema-mq-modello";
+} from "./lib/sales-assignment.js?v=20261203-magazzino-unico";
 import {
   canAdvanceSurveyStatus,
   describeSurveyForNotification,
   normalizeSurveyRecord,
   SURVEY_STATUS_RANK,
-} from "./lib/surveys.js?v=20261203-20261203-schema-mq-modello";
+} from "./lib/surveys.js?v=20261203-magazzino-unico";
 
 // Prezzi/nome prato editabili + nuovi modelli da Impostazioni → Dati tecnici
 // prodotti: questa è la lista "effettiva" (default + override + modelli
@@ -107,7 +107,7 @@ function getEffectivePreventivoProducts() {
   return mergeCustomProductsPure(applyProductOverridesPure(PREVENTIVO_PRODUCTS, overrides), overrides);
 }
 
-const APP_SHELL_VERSION = "20261203-20261203-schema-mq-modello";
+const APP_SHELL_VERSION = "20261203-magazzino-unico";
 const APP_SHELL_VERSION_STORAGE_KEY = "psi-shell-version";
 const RDF_PORTAL_URL = "https://rdf.spedisci.online/login";
 const crews = ["Alpha", "Beta", "Delta"];
@@ -1311,7 +1311,7 @@ const state = {
   // Inventario master-detail: prodotto aperto nel pannello di destra.
   selectedInventoryProduct: "",
   // Schede di Inventario: giacenze | campate | carico | etichette (lib/magazzino-view.js).
-  warehouseTab: "giacenze",
+  warehouseTab: "magazzino",
   magazzinoRoute: "home",
   magazzinoPendingRoute: "",
   magazzinoBack: null,
@@ -1867,10 +1867,6 @@ const ui = {
   savePrepListButton: document.getElementById("save-prep-list-button"),
   orderAttachmentButton: document.getElementById("order-attachment-button"),
   orderAttachments: document.getElementById("order-attachments"),
-  warehouseSearch: document.getElementById("warehouse-search"),
-  warehouseFilterTags: Array.from(document.querySelectorAll(".warehouse-filter-tag")),
-  warehouseKpiStrip: document.getElementById("warehouse-kpi-strip"),
-  inventorySummary: document.getElementById("inventory-summary"),
   inventoryForm: document.getElementById("inventory-form"),
   inventorySubmitButton: document.getElementById("inventory-submit-button"),
   inventoryJumpButton: document.getElementById("inventory-jump-button"),
@@ -2170,7 +2166,6 @@ function staticLabels() {
     ["#installation-expense-form button[type='submit']", t("addExpense")],
     ["#installation-attachment-button", t("uploadPhoto")],
     ["#warehouse .panel-head .panel-eyebrow", t("physicalStock")],
-    ["#warehouse-search", null, state.lang === "it" ? "Cerca prodotto, misura o residuo" : "Search product, size or offcut"],
     ["#warehouse .info-card strong", t("warehouseGuideTitle")],
     ["#warehouse .info-card p", t("warehouseGuideCopy")],
     ["#shipping .panel-head .panel-eyebrow", state.lang === "it" ? "Spedizioni e trasporto" : "Shipping and transport"],
@@ -2846,10 +2841,6 @@ const MOBILE_FILTER_CONFIGS = {
   "sales-requests": {
     toolbarSelector: "#sales-requests .sales-request-toolbar",
     title: "Filtri richieste",
-  },
-  "warehouse": {
-    toolbarSelector: "#warehouse .view-toolbar",
-    title: "Filtri magazzino",
   },
   "accounting": {
     toolbarSelector: "#accounting .view-toolbar",
@@ -14323,6 +14314,12 @@ function openDashboardViewTarget(target) {
     state.filters.warehouse = dataset.dashboardWarehouseFilter || dataset.warehouseFilter || "all";
     state.search.warehouse = "";
     state.selectedOrderId = targetId;
+    // Da un riquadro della dashboard (es. «Sotto scorta»): elenco dei modelli filtrato.
+    if (dataset.dashboardWarehouseFilter || dataset.warehouseFilter) {
+      state.warehouseTab = "magazzino";
+      state.magazzinoRoute = "home";
+      state.magazzinoPendingRoute = "home";
+    }
   }
   if (isInstallationViewId(nextView)) {
     const installationFilter = dataset.dashboardInstallationFilter || dataset.installationFilter || "all";
@@ -20376,318 +20373,77 @@ function getPieceCommittedOrder(piece) {
 // contate per misura e campata, residui uno per uno (codice, campata, «per
 // campioni», da quale taglio vengono), tagli impegnati con l'ordine. Un clic
 // apre la campata o il pezzo nella scheda Campate (Sposta, Correggi, Togli).
-function renderInventoryPlaces(group) {
+// Pezzi singoli di un prato, per eliminarne uno (scheda del modello nel
+// Magazzino). In <details> nativo: resta aperto dopo un ridisegno.
+function renderInventorySinglesHtml(group) {
   const it = state.lang === "it";
-  const product = String(group.product || "");
-  const rows = group.pieces
-    .filter((piece) => getInventoryPieceState(piece) !== "evaso")
-    .map((piece) => {
-      const { width, length, sqm } = inferInventoryPieceDimensions(piece);
-      return {
-        piece,
-        type: getInventoryPieceDisplayType(piece),
-        st: getInventoryPieceState(piece),
-        w: width,
-        l: length,
-        sqm,
-        units: Math.max(1, Math.round(toNumber(piece.units) || 1)),
-        loc: String(piece.location || ""),
-      };
-    });
-  if (!rows.length) return "";
-  const dim = (r) => `${formatInventoryNumber(r.w)} × ${formatInventoryNumber(r.l)} m`;
-  const where = (loc) => (loc
-    ? `<span class="ivp-where">${it ? "campata" : "bay"} <b>${escapeHtml(loc)}</b></span>`
-    : `<span class="ivp-where is-loose">${it ? "senza campata" : "no bay"}</span>`);
-  const placeRoute = (loc) => (loc ? `c-${loc}` : "senza");
-  const openAttrs = (route) => `data-action="open-magazzino" data-route="${escapeAttr(route)}" data-product="${escapeAttr(product)}"`;
-  const orderNum = (order) => (order?.num ? `#${escapeHtml(order.num)}` : (it ? "ordine" : "order"));
-  const head = (title, count) => `<h4 class="ivp-h">${title}<span>${count}</span></h4>`;
-
-  // Bobine intere: una riga per misura e campata, col numero.
-  const wholeMap = new Map();
-  rows.filter((r) => r.type === "intero").forEach((r) => {
-    const key = `${r.w}|${r.l}|${r.loc}`;
-    const g = wholeMap.get(key) || { w: r.w, l: r.l, sqm: r.sqm, loc: r.loc, disp: 0, imp: 0, orders: new Set() };
-    if (r.st === "impegnato") {
-      g.imp += r.units;
-      const order = getPieceCommittedOrder(r.piece);
-      if (order?.num) g.orders.add(order.num);
-    } else {
-      g.disp += r.units;
-    }
-    wholeMap.set(key, g);
-  });
-  const wholes = [...wholeMap.values()].sort((a, b) => b.l - a.l || a.loc.localeCompare(b.loc, "it", { numeric: true }));
-  const wholeCount = wholes.reduce((sum, g) => sum + g.disp + g.imp, 0);
-  const wholesHtml = wholes.length
-    ? `<section class="ivp-sec">${head(it ? "Bobine intere" : "Whole rolls", wholeCount)}
-        ${wholes.map((g) => `<button type="button" class="ivp-row" ${openAttrs(placeRoute(g.loc))}>
-          <span class="ivp-qty">× ${g.disp}</span>
-          <span class="ivp-main"><strong>${dim(g)}</strong><small>${formatInventoryNumber(g.sqm)} mq ${it ? "cad." : "each"}</small></span>
-          ${where(g.loc)}
-          <span class="ivp-state">${g.imp ? `<span class="ivp-chip is-imp">${g.imp} ${it ? (g.imp === 1 ? "impegnata" : "impegnate") : "committed"}${g.orders.size ? ` ${[...g.orders].map((num) => `#${escapeHtml(num)}`).join(", ")}` : ""}</span>` : ""}</span>
-        </button>`).join("")}
-      </section>`
-    : "";
-
-  // Residui: uno per riga. Prima i vendibili, poi gli impegnati, in fondo quelli per campioni.
-  const residues = rows.filter((r) => r.type === "residuo").sort((a, b) => {
-    const rank = (r) => (isForSamples("residuo", r.l) ? 2 : r.st === "impegnato" ? 1 : 0);
-    return rank(a) - rank(b) || b.sqm - a.sqm;
-  });
-  const residuesHtml = residues.length
-    ? `<section class="ivp-sec">${head(it ? "Residui" : "Offcuts", residues.length)}
-        ${residues.map((r) => {
-          const samples = isForSamples("residuo", r.l);
-          const committed = r.st === "impegnato" ? getPieceCommittedOrder(r.piece) : null;
-          const source = r.piece.residueFromPieceId ? group.pieces.find((p) => p.id === r.piece.residueFromPieceId) : null;
-          const sourceOrder = source ? getPieceCommittedOrder(source) : null;
-          const origin = sourceOrder ? `${it ? "dal taglio per" : "from the cut for"} ${orderNum(sourceOrder)}${sourceOrder.name ? ` ${escapeHtml(sourceOrder.name)}` : ""}` : "";
-          const route = r.units === 1 && r.w > 0 && r.l > 0 ? `p-${r.piece.id}` : placeRoute(r.loc);
-          return `<button type="button" class="ivp-row${samples ? " is-samples" : ""}" ${openAttrs(route)}>
-            <span class="ivp-tag${r.piece.code ? " is-code" : ""}">${r.piece.code ? escapeHtml(r.piece.code) : (it ? "residuo" : "offcut")}</span>
-            <span class="ivp-main"><strong>${dim(r)}</strong><small>${formatInventoryNumber(r.sqm)} mq${origin ? ` · ${origin}` : ""}</small></span>
-            ${where(r.loc)}
-            <span class="ivp-state">${committed || r.st === "impegnato" ? `<span class="ivp-chip is-imp">${it ? "impegnato" : "committed"} ${committed ? orderNum(committed) : ""}</span>` : ""}${samples ? `<span class="ivp-chip is-samples">${it ? "per campioni" : "for samples"}</span>` : ""}</span>
-          </button>`;
-        }).join("")}
-      </section>`
-    : "";
-
-  // Tagli impegnati: per misura e ordine, con il link all'ordine.
-  const cutMap = new Map();
-  rows.filter((r) => r.type === "taglio").forEach((r) => {
-    const order = getPieceCommittedOrder(r.piece);
-    const key = `${r.w}|${r.l}|${order?.orderId || ""}`;
-    const g = cutMap.get(key) || { w: r.w, l: r.l, sqm: r.sqm, order, count: 0, locs: new Set() };
-    g.count += r.units;
-    g.locs.add(r.loc);
-    cutMap.set(key, g);
-  });
-  const cuts = [...cutMap.values()].sort((a, b) => b.sqm - a.sqm);
-  const cutsHtml = cuts.length
-    ? `<section class="ivp-sec">${head(it ? "Tagli impegnati" : "Committed cuts", cuts.reduce((sum, g) => sum + g.count, 0))}
-        ${cuts.map((g) => {
-          const locs = [...g.locs];
-          return `<div class="ivp-row is-cut">
-            <span class="ivp-qty">× ${g.count}</span>
-            <span class="ivp-main"><strong>${dim(g)}</strong><small>${formatInventoryNumber(g.sqm)} mq ${it ? "cad." : "each"}</small></span>
-            ${locs.length === 1 ? where(locs[0]) : `<span class="ivp-where">${locs.filter(Boolean).map(escapeHtml).join(", ") || (it ? "senza campata" : "no bay")}</span>`}
-            <span class="ivp-state">${g.order ? `<button type="button" class="ivp-chip is-order" data-action="open-modal" data-id="${escapeAttr(g.order.orderId)}" title="${escapeAttr(it ? "Apri ordine collegato" : "Open linked order")}">→ ${orderNum(g.order)}${g.order.name ? ` · ${escapeHtml(g.order.name)}` : ""}</button>` : `<span class="ivp-chip is-imp">${it ? "impegnato" : "committed"}</span>`}</span>
+  const singlePieces = group.pieces.filter((item) => getInventoryPieceState(item) !== "evaso");
+  if (!singlePieces.length) return "";
+  const singlesOpen = inventorySinglesOpen.has(group.product);
+  return `<details class="inv-singles" data-inv-singles="${escapeHtml(group.product)}"${singlesOpen ? " open" : ""}>
+      <summary>${it ? `Mostra i pezzi singoli (${singlePieces.length})` : `Show single pieces (${singlePieces.length})`}</summary>
+      <div class="inv-singles-list">
+        ${singlePieces.map((item) => {
+          const ps = getInventoryPieceState(item);
+          const pt = getInventoryPieceDisplayType(item);
+          const tone = getInventoryPieceDisplayTone(pt);
+          const canDel = ps === "disponibile";
+          // Impegnato → chip cliccabile con l'ordine per cui è riservato il pezzo.
+          const committed = ps === "impegnato" ? getPieceCommittedOrder(item) : null;
+          const stateCell = committed
+            ? `<button type="button" class="inv-single-order" data-action="open-modal" data-id="${escapeHtml(committed.orderId)}" title="${it ? "Apri ordine collegato" : "Open linked order"}">→ ${committed.num ? `#${escapeHtml(committed.num)}` : (it ? "ordine" : "order")}${committed.name ? ` · ${escapeHtml(committed.name)}` : ""}</button>`
+            : ps === "impegnato"
+              ? `<span class="inv-single-state impegnato">${it ? "Impegnato" : "Committed"}</span>`
+              : `<span class="inv-single-state disponibile">${it ? "Disp." : "Avail."}</span>`;
+          // Un residuo identico al taglio che l'ha generato non si distingue a
+          // colpo d'occhio da un pezzo indipendente (5 ago 2026): collegamento
+          // esplicito al taglio/ordine di origine.
+          const sourceCutPiece = pt === "residuo" && item.residueFromPieceId
+            ? group.pieces.find((p) => p.id === item.residueFromPieceId)
+            : null;
+          const sourceOrder = sourceCutPiece ? getPieceCommittedOrder(sourceCutPiece) : null;
+          const originLine = sourceCutPiece
+            ? `<div class="inv-single-origin">↳ ${it ? "residuo del taglio" : "offcut from the cut"} ${formatPieceLabel(sourceCutPiece)}${sourceOrder ? ` · ${sourceOrder.num ? `#${escapeHtml(sourceOrder.num)}` : ""}${sourceOrder.name ? ` ${escapeHtml(sourceOrder.name)}` : ""}` : ""}</div>`
+            : "";
+          return `<div class="inv-single ${tone}">
+            <span class="inv-ptype ${tone}">${formatInventoryPieceDisplayTypeShortLabel({ ...item, displayPieceType: pt })}</span>
+            <span class="inv-single-dim">${formatPieceLabel(item)} · ${formatInventoryNumber(item.sqm)} mq${formatInventoryPieceWhere(item) ? ` · ${escapeHtml(formatInventoryPieceWhere(item))}` : ""}</span>
+            ${stateCell}
+            ${canDel ? `<button class="inv-single-del" type="button" data-action="delete-inventory-piece" data-id="${item.id}" title="${it ? "Rimuovi pezzo" : "Remove piece"}" aria-label="${it ? "Rimuovi pezzo" : "Remove piece"}">×</button>` : ""}
+            ${originLine}
           </div>`;
         }).join("")}
-      </section>`
-    : "";
-
-  // Pezzi ancora senza campata: un invito a sistemarli dalla scheda Campate.
-  const loose = rows.filter((r) => !r.loc).reduce((sum, r) => sum + r.units, 0);
-  const looseHtml = loose
-    ? `<div class="ivp-loose-note"><span>${it ? `${loose === 1 ? "1 pezzo non ha" : `${loose} pezzi non hanno`} ancora una campata.` : `${loose} piece(s) without a bay yet.`}</span><button type="button" class="ivp-link" ${openAttrs("senza")}>${it ? "Sistemali" : "Place them"} →</button></div>`
-    : "";
-
-  return `${looseHtml}${wholesHtml}${residuesHtml}${cutsHtml}`;
+      </div>
+    </details>`;
 }
 
-function renderInventoryCard(group) {
-  const totalPieces = group.pieces.filter((item) => getInventoryPieceState(item) !== "evaso").length;
-  const availablePieces = group.pieces.filter((item) => getInventoryPieceState(item) === "disponibile").length;
-  const committedPieces = group.pieces.filter((item) => getInventoryPieceState(item) === "impegnato").length;
-  const isMeasured = Boolean(group.isMeasured || group.isModel);
-  const stockValue = isMeasured ? group.availableSqm : group.availableUnits;
-  const committedPhysicalValue = isMeasured ? group.committedSqm || 0 : group.committedUnits || 0;
-  const planningDemandValue = isMeasured ? group.demandSqm || 0 : group.demandUnits || 0;
-  const pendingDemandValue = Math.max(0, planningDemandValue - committedPhysicalValue);
-  const hasDeficit = pendingDemandValue > stockValue;
-  const hasStock = isMeasured ? group.totalSqm > 0 : group.totalUnits > 0;
-  const hasDemand = planningDemandValue > 0 || committedPhysicalValue > 0;
+// Accessori (a unità, non misurati): un lotto per riga, eliminabile.
+function renderInventoryMaterialHtml(group) {
+  const it = state.lang === "it";
+  const slots = buildMaterialInventorySlots(group);
+  const unitLabel = inferCatalogEntry(group.product)?.unitLabel || (it ? "unità" : "units");
+  if (!slots.length) return `<div class="inv-empty">${it ? "Nessuna unità caricata." : "No units loaded."}</div>`;
+  return `<div class="inv-material-slots">${slots.map((slot) => `
+      <div class="inv-material-slot">
+        <span class="inv-material-name">${escapeHtml(slot.variant || (it ? "Slot magazzino" : "Warehouse slot"))}</span>
+        <span class="inv-material-qty">${slot.units} ${unitLabel}</span>
+        <button class="inv-single-del" type="button" data-action="delete-inventory-piece" data-id="${slot.id}" title="${it ? "Rimuovi lotto" : "Remove slot"}">×</button>
+      </div>`).join("")}</div>`;
+}
 
-  const stockState = hasDeficit
-    ? (state.lang === "it" ? "Fabbisogno non coperto" : "Unmet demand")
-    : !hasStock && hasDemand
-      ? (state.lang === "it" ? "Nessuna giacenza" : "No stock")
-      : !hasStock
-        ? (state.lang === "it" ? "Da caricare" : "To load")
-        : hasDemand && stockValue < (isMeasured ? group.totalSqm : group.totalUnits) * 0.3
-          ? (state.lang === "it" ? "Sotto scorta" : "Low stock")
-          : (state.lang === "it" ? "Disponibile" : "Available");
-
-  const badgeClass = hasDeficit || (!hasStock && hasDemand)
-    ? "badge-urgent"
-    : !hasStock
-      ? "badge-warning"
-      : hasDemand && stockValue < (isMeasured ? group.totalSqm : group.totalUnits) * 0.3
-        ? "badge-warning"
-        : "badge-success";
-
-  const dimensionsSummary = isMeasured ? getInventoryPieceDimensionSummary(group.pieces) : "";
-  const stockLabel = isMeasured ? `${formatInventoryNumber(group.totalSqm)} mq` : `${group.totalUnits} u`;
-  const stockMeasureLabel = isMeasured ? `${formatInventoryNumber(group.totalSqm)} mq` : `${group.totalUnits} u`;
-  const demandLabel = isMeasured ? `${formatInventoryNumber(planningDemandValue)} mq` : `${planningDemandValue} u`;
-  const availableMeasureLabel = isMeasured ? `${formatInventoryNumber(Math.max(0, stockValue))} mq` : `${Math.max(0, stockValue)} u`;
-  const deficitMeasureLabel = isMeasured
-    ? `${formatInventoryNumber(Math.max(0, pendingDemandValue - stockValue))} mq`
-    : `${Math.max(0, pendingDemandValue - stockValue)} u`;
-  const netValue = isMeasured ? group.availableSqm : stockValue;
-  const netLabel = isMeasured ? `${formatInventoryNumber(Math.max(0, group.availableSqm))} mq` : `${Math.max(0, stockValue)} u`;
-  const immobilizedValueLabel = group.isModel && group.grossPriceConfigured
-    ? formatCurrency(group.availableGrossValue)
-    : "—";
-  const unitDetailLabel = inferCatalogEntry(group.product)?.unitLabel || (state.lang === "it" ? "unità" : "units");
-  const firstDemandOrderId = group.demandOrders[0] || "";
-  const demandActionAttrs = firstDemandOrderId
-    ? `data-action="open-modal" data-id="${firstDemandOrderId}" role="button" tabindex="0" title="${state.lang === "it" ? "Apri ordine collegato" : "Open linked order"}"`
-    : "";
-  const linkedDemandOrders = group.demandOrders
-    .map((orderId) => state.orders.find((order) => order.id === orderId))
-    .filter(Boolean)
-    .slice(0, 3);
-  const remainingDemandCount = Math.max(0, group.demandOrders.length - linkedDemandOrders.length);
-  const committedLabel = isMeasured ? `${formatInventoryNumber(committedPhysicalValue)} mq` : `${committedPhysicalValue} u`;
-  const materialSlots = isMeasured ? [] : buildMaterialInventorySlots(group);
-
-  const deficitAlert = hasDeficit || (!hasStock && hasDemand)
-    ? `<div class="wh-deficit-alert">
-        <strong>${state.lang === "it" ? "Fabbisogno non coperto" : "Unmet demand"}: ${deficitMeasureLabel}</strong>
-        <p>${group.demandOrders.length} ${state.lang === "it"
-          ? `ordini aperti richiedono ${demandLabel} ma ${hasStock ? `sono disponibili solo ${availableMeasureLabel}` : "non ci sono pezzi in magazzino"}.`
-          : `open orders require ${demandLabel} but ${hasStock ? `only ${availableMeasureLabel} available` : "no pieces in warehouse"}.`
-        }</p>
-      </div>`
-    : "";
-
-  // stock bar segments
-  const totalForBar = isMeasured ? group.totalSqm : group.totalUnits;
-  const committedBarPct = totalForBar > 0 ? Math.min(100, Math.round(committedPhysicalValue / totalForBar * 100)) : 0;
-  const availableBarPct = totalForBar > 0 ? Math.min(100 - committedBarPct, Math.round(Math.max(0, isMeasured ? group.availableSqm : group.availableUnits) / totalForBar * 100)) : 0;
-  const stockBarHtml = `
-    <div class="wh-stock-bar" title="${state.lang === "it" ? "Impegnato" : "Committed"}: ${committedBarPct}% · ${state.lang === "it" ? "Disponibile" : "Available"}: ${availableBarPct}%">
-      <div class="wh-stock-bar-committed" style="width:${committedBarPct}%"></div>
-      <div class="wh-stock-bar-available" style="width:${availableBarPct}%; left:${committedBarPct}%"></div>
+function renderInventoryToolsHtml(group) {
+  const it = state.lang === "it";
+  const product = escapeHtml(group.product);
+  const canClear = group.pieces.some((item) => getInventoryPieceState(item) === "disponibile");
+  return `<div class="inv-tools">
+      <button class="ghost-button small-button" type="button" data-action="prefill-inventory" data-product="${product}">${it ? "+ Carica giacenza" : "+ Load stock"}</button>
+      <button class="ghost-button small-button" type="button" data-action="rename-inventory-product" data-product="${product}">${it ? "Rinomina" : "Rename"}</button>
+      <button class="ghost-button small-button inv-clear" type="button" data-action="clear-inventory-product" data-product="${product}" ${canClear ? "" : "disabled"}>${it ? "Azzera" : "Clear"}</button>
     </div>`;
-
-  // ── CRM v2 inventory card (raggruppata, stile Richieste) ──────────────────
-  // Pallino stato: verde disponibile / ambra sotto scorta / rosso scoperto
-  const dotClass = hasDeficit || (!hasStock && hasDemand)
-    ? "def"
-    : (hasDemand && stockValue < (isMeasured ? group.totalSqm : group.totalUnits) * 0.3)
-      ? "low"
-      : !hasStock ? "low" : "ok";
-  const stateBadgeClass = dotClass; // ok | low | def
-  const unitSuffix = isMeasured ? "mq" : "u";
-  const bigNumber = isMeasured ? formatInventoryNumber(Math.max(0, group.availableSqm)) : Math.max(0, group.availableUnits);
-  const committedDisplay = isMeasured ? formatInventoryNumber(committedPhysicalValue) : committedPhysicalValue;
-
-  // Pezzi singoli (per delete puntuale) in <details> nativo — zero JS extra
-  const singlePieces = isMeasured
-    ? group.pieces.filter((item) => getInventoryPieceState(item) !== "evaso")
-    : [];
-  const singlesOpen = inventorySinglesOpen.has(group.product);
-  const singlesHtml = singlePieces.length
-    ? `<details class="inv-singles" data-inv-singles="${escapeHtml(group.product)}"${singlesOpen ? " open" : ""}>
-        <summary>${state.lang === "it" ? `Mostra i pezzi singoli (${totalPieces})` : `Show single pieces (${totalPieces})`}</summary>
-        <div class="inv-singles-list">
-          ${singlePieces.map((item) => {
-            const ps = getInventoryPieceState(item);
-            const pt = getInventoryPieceDisplayType(item);
-            const tone = getInventoryPieceDisplayTone(pt);
-            const canDel = ps === "disponibile";
-            // Impegnato → chip cliccabile con l'ordine per cui è riservato il pezzo.
-            const committed = ps === "impegnato" ? getPieceCommittedOrder(item) : null;
-            const stateCell = committed
-              ? `<button type="button" class="inv-single-order" data-action="open-modal" data-id="${escapeHtml(committed.orderId)}" title="${state.lang === "it" ? "Apri ordine collegato" : "Open linked order"}">→ ${committed.num ? `#${escapeHtml(committed.num)}` : (state.lang === "it" ? "ordine" : "order")}${committed.name ? ` · ${escapeHtml(committed.name)}` : ""}</button>`
-              : ps === "impegnato"
-                ? `<span class="inv-single-state impegnato">${state.lang === "it" ? "Impegnato" : "Committed"}</span>`
-                : `<span class="inv-single-state disponibile">${state.lang === "it" ? "Disp." : "Avail."}</span>`;
-            // Un residuo con le stesse dimensioni del taglio che l'ha generato
-            // (es. un rotolo 2×25 tagliato a metà lascia un residuo identico
-            // al pezzo impegnato) è indistinguibile a colpo d'occhio da un
-            // pezzo indipendente — confusione segnalata dall'utente il 5 ago
-            // 2026. Aggiunge il collegamento esplicito al taglio/ordine di
-            // origine, riusando lo stesso residueFromPieceId già presente
-            // nei dati (finora usato solo nella vista raggruppata).
-            const sourceCutPiece = pt === "residuo" && item.residueFromPieceId
-              ? group.pieces.find((p) => p.id === item.residueFromPieceId)
-              : null;
-            const sourceOrder = sourceCutPiece ? getPieceCommittedOrder(sourceCutPiece) : null;
-            const originLine = sourceCutPiece
-              ? `<div class="inv-single-origin">↳ ${state.lang === "it" ? "residuo del taglio" : "offcut from the cut"} ${formatPieceLabel(sourceCutPiece)}${sourceOrder ? ` · ${sourceOrder.num ? `#${escapeHtml(sourceOrder.num)}` : ""}${sourceOrder.name ? ` ${escapeHtml(sourceOrder.name)}` : ""}` : ""}</div>`
-              : "";
-            return `<div class="inv-single ${tone}">
-              <span class="inv-ptype ${tone}">${formatInventoryPieceDisplayTypeShortLabel({ ...item, displayPieceType: pt })}</span>
-              <span class="inv-single-dim">${formatPieceLabel(item)} · ${formatInventoryNumber(item.sqm)} mq${formatInventoryPieceWhere(item) ? ` · ${escapeHtml(formatInventoryPieceWhere(item))}` : ""}</span>
-              ${stateCell}
-              ${canDel ? `<button class="inv-single-del" type="button" data-action="delete-inventory-piece" data-id="${item.id}" title="${state.lang === "it" ? "Rimuovi pezzo" : "Remove piece"}" aria-label="${state.lang === "it" ? "Rimuovi pezzo" : "Remove piece"}">×</button>` : ""}
-              ${originLine}
-            </div>`;
-          }).join("")}
-        </div>
-      </details>`
-    : "";
-
-  // Materiale a unità (non misurato): slot semplici
-  const materialHtml = !isMeasured
-    ? (materialSlots.length
-        ? `<div class="inv-material-slots">${materialSlots.map((slot) => `
-            <div class="inv-material-slot">
-              <span class="inv-material-name">${escapeHtml(slot.variant || (state.lang === "it" ? "Slot magazzino" : "Warehouse slot"))}</span>
-              <span class="inv-material-qty">${slot.units} ${unitDetailLabel}</span>
-              <button class="inv-single-del" type="button" data-action="delete-inventory-piece" data-id="${slot.id}" title="${state.lang === "it" ? "Rimuovi lotto" : "Remove slot"}">×</button>
-            </div>`).join("")}</div>`
-        : `<div class="inv-empty">${state.lang === "it" ? "Nessuna unità caricata." : "No units loaded."}</div>`)
-    : "";
-
-  const deficitLine = (hasDeficit || (!hasStock && hasDemand))
-    ? `<div class="inv-deficit">⚠ ${group.demandOrders.length} ${state.lang === "it" ? "ordini richiedono" : "orders require"} ${demandLabel} — ${hasStock ? `${state.lang === "it" ? "disponibili solo" : "only"} ${availableMeasureLabel}` : (state.lang === "it" ? "nessun pezzo disponibile" : "no pieces available")}</div>`
-    : "";
-
-  // Valore della merce ancora in magazzino (disponibile + impegnata), al costo.
-  const stockValueResult = (isMeasured ? group.totalSqm : group.totalUnits) > 0 ? getInventoryGroupValue(group) : null;
-  const valueLine = stockValueResult
-    ? `<div class="inv-value ${stockValueResult.value == null ? "is-missing" : ""}">
-        <span>${state.lang === "it" ? "Valore in magazzino" : "Stock value"}</span>
-        <strong>${stockValueResult.value == null ? "—" : formatCurrency(stockValueResult.value)}</strong>
-        <small>${escapeHtml(describeInventoryValue(stockValueResult))}</small>
-      </div>`
-    : "";
-
-  const totalCountLabel = isMeasured
-    ? `${totalPieces} ${state.lang === "it" ? "pezzi" : "pieces"}`
-    : `${group.totalUnits} ${unitDetailLabel}`;
-  const demandOrdersLabel = group.demandOrders.length
-    ? ` · ${state.lang === "it" ? formatCountLabel(group.demandOrders.length, "ordine in attesa", "ordini in attesa") : formatCountLabel(group.demandOrders.length, "order waiting", "orders waiting")}`
-    : "";
-
-  return `
-    <article class="inv-card inv-card-${dotClass}" data-product="${escapeHtml(group.product)}">
-      <div class="inv-head">
-        <span class="inv-dot ${dotClass}"></span>
-        <span class="inv-name">${escapeHtml(group.product)}</span>
-        <span class="inv-state ${stateBadgeClass}">${stockState}</span>
-        <span class="inv-num">${bigNumber.toLocaleString("it-IT")} <small>${unitSuffix}</small></span>
-      </div>
-      ${stockBarHtml.replace("wh-stock-bar", "inv-bar").replace("wh-stock-bar-committed", "inv-bar-commit").replace("wh-stock-bar-available", "inv-bar-avail")}
-      <div class="inv-bar-legend">
-        <span><span class="ld" style="background:#10b981"></span>${state.lang === "it" ? "Disponibile" : "Available"} ${bigNumber.toLocaleString("it-IT")} ${unitSuffix}</span>
-        ${committedDisplay > 0 ? `<span><span class="ld" style="background:#f59e0b"></span>${state.lang === "it" ? "Impegnato" : "Committed"} ${committedDisplay.toLocaleString("it-IT")} ${unitSuffix}</span>` : ""}
-        <span class="inv-legend-right">${totalCountLabel}${demandOrdersLabel}</span>
-      </div>
-      ${valueLine}
-      ${deficitLine}
-      ${isMeasured ? `<div class="inv-pieces">${renderInventoryPlaces(group) || `<div class="inv-empty">${state.lang === "it" ? "Nessun pezzo caricato." : "No pieces loaded."}</div>`}${singlesHtml}</div>` : `<div class="inv-pieces">${materialHtml}</div>`}
-      <div class="inv-tools">
-        <button class="ghost-button small-button" type="button" data-action="prefill-inventory" data-product="${escapeHtml(group.product)}">${state.lang === "it" ? "+ Carica giacenza" : "+ Load stock"}</button>
-        <button class="ghost-button small-button" type="button" data-action="rename-inventory-product" data-product="${escapeHtml(group.product)}">${state.lang === "it" ? "Rinomina" : "Rename"}</button>
-        <button class="ghost-button small-button inv-clear" type="button" data-action="clear-inventory-product" data-product="${escapeHtml(group.product)}" ${group.pieces.some((item) => getInventoryPieceState(item) === "disponibile") ? "" : "disabled"}>${state.lang === "it" ? "Azzera" : "Clear"}</button>
-      </div>
-    </article>
-  `;
 }
 
-// Riga dell'elenco Inventario (stesso schema delle righe di Inbox Ordini):
-// nome e disponibile, poi stato con punto colorato e composizione dei pezzi,
-// avviso solo se il fabbisogno non è coperto. Il dettaglio (rotoli, tagli,
-// residui, pezzi singoli, azioni) sta nel pannello di destra.
+// Stato di un modello (elenco e scheda del Magazzino): punto colorato e
+// avviso se il fabbisogno degli ordini non è coperto.
 function getInventoryGroupHealth(group) {
   const isMeasured = Boolean(group.isMeasured || group.isModel);
   const stockValue = isMeasured ? group.availableSqm : group.availableUnits;
@@ -20704,56 +20460,6 @@ function getInventoryGroupHealth(group) {
   if (!hasStock) return { tone: "slate", label: it ? "Da caricare" : "To load", pending, stockValue, isMeasured };
   if (hasDemand && stockValue < total * 0.3) return { tone: "amber", label: it ? "Sotto scorta" : "Low stock", pending, stockValue, isMeasured };
   return { tone: "green", label: it ? "Disponibile" : "Available", pending, stockValue, isMeasured };
-}
-
-function renderInventoryRow(group, selected) {
-  const it = state.lang === "it";
-  const health = getInventoryGroupHealth(group);
-  const isMeasured = health.isMeasured;
-  const unit = isMeasured ? "mq" : (it ? "u" : "u");
-  const available = Math.max(0, isMeasured ? group.availableSqm : group.availableUnits);
-  const committed = isMeasured ? group.committedSqm || 0 : group.committedUnits || 0;
-  const pieces = group.pieces.filter((item) => getInventoryPieceState(item) !== "evaso");
-  const countBy = (type) => pieces.filter((item) => getInventoryPieceDisplayType(item) === type).length;
-  const composition = isMeasured
-    ? [
-        [countBy("intero"), it ? "rotoli" : "rolls", it ? "rotolo" : "roll"],
-        [countBy("taglio"), it ? "tagli" : "cuts", it ? "taglio" : "cut"],
-        [countBy("residuo"), it ? "residui" : "offcuts", it ? "residuo" : "offcut"],
-      ].filter(([n]) => n > 0).map(([n, many, one]) => `${n} ${n === 1 ? one : many}`)
-    : [`${group.totalUnits} ${inferCatalogEntry(group.product)?.unitLabel || (it ? "unità" : "units")}`];
-  if (isMeasured) {
-    const samples = pieces.filter((item) => getInventoryPieceDisplayType(item) === "residuo" && isForSamples("residuo", inferInventoryPieceDimensions(item).length)).length;
-    if (samples) composition.push(`${samples} ${it ? "per campioni" : "for samples"}`);
-  }
-  if (committed > 0) composition.push(`${it ? "impegnati" : "committed"} ${formatInventoryNumber(committed)} ${unit}`);
-  const demandUnit = isMeasured ? "mq" : "u";
-  const stockValue = getInventoryGroupValue(group);
-  const alert = health.tone === "red" && group.demandOrders.length
-    ? (it
-      ? `${formatCountLabel(group.demandOrders.length, "ordine richiede", "ordini richiedono")} ${formatInventoryNumber(health.pending)} ${demandUnit}${available > 0 ? ` — disponibili ${formatInventoryNumber(available)}` : ""}`
-      : `${group.demandOrders.length} order(s) need ${formatInventoryNumber(health.pending)} ${demandUnit}${available > 0 ? ` — ${formatInventoryNumber(available)} available` : ""}`)
-    : "";
-  return `
-    <article class="iv-row ${selected ? "selected" : ""}" data-action="select-inventory-product" data-product="${escapeHtml(group.product)}" role="button" tabindex="0"${selected ? ' aria-current="true"' : ""}>
-      <div class="iv-row-line iv-row-head">
-        <span class="iv-row-name">${escapeHtml(group.product)}</span>
-        <span class="iv-row-qty">${formatInventoryNumber(available)} <small>${unit}</small></span>
-      </div>
-      <div class="iv-row-line iv-row-sub">
-        <span class="oi-row-state tone-${health.tone}">${escapeHtml(health.label)}</span>
-        <span class="iv-row-composition">${escapeHtml(composition.join(" · ") || (it ? "Nessun pezzo" : "No pieces"))}</span>
-        ${stockValue?.value > 0 ? `<span class="iv-row-value" title="${escapeAttr(it ? "Valore in magazzino al costo d'acquisto" : "Stock value at purchase cost")}">${formatCurrency(stockValue.value)}</span>` : ""}
-      </div>
-      ${alert ? `<div class="iv-row-line iv-row-alert">${escapeHtml(alert)}</div>` : ""}
-    </article>
-  `;
-}
-
-function selectInventoryProduct(product) {
-  state.selectedInventoryProduct = String(product || "");
-  renderWarehouse();
-  if (window.innerWidth <= MOBILE_DRILL_BREAKPOINT) openMobileDrillDetail("warehouse", state.selectedInventoryProduct);
 }
 
 function matchesWarehouseInventoryFilter(group, filter = state.filters.warehouse) {
@@ -21140,10 +20846,193 @@ function renderOrderInventoryAllocationPanel(order) {
   `;
 }
 
-// Schede di Inventario (dic 2026). «Giacenze» è la pagina di sempre; le altre
-// tre sono il Magazzino (prima pagina separata /magazzino) disegnato da
-// lib/magazzino-view.js dentro #warehouse-mz, che legge le campate solo
-// mentre è aperto. (magazzinoView è dichiarato in cima, vicino a inventorySinglesOpen.)
+// Inventario (dic 2026): una pagina sola, il Magazzino (lib/magazzino-view.js
+// in #warehouse-mz), con le schede Magazzino | Carico container | Campate ed
+// etichette. Il Magazzino legge le campate solo mentre è a schermo; qui sotto
+// i dati che ha solo il gestionale (disponibile/impegnato, fabbisogno degli
+// ordini, valore, pezzi singoli, accessori). Filtro e ricerca dell'elenco
+// restano in state (link dalla dashboard, salvataggio di una giacenza).
+// (magazzinoView è dichiarato in cima, vicino a inventorySinglesOpen.)
+const WAREHOUSE_FILTERS = [
+  ["all", "Tutti", "All"], ["turf", "Prato", "Turf"], ["materials", "Accessori", "Accessories"],
+  ["demand", "Sotto scorta", "Low stock"], ["committed", "Impegnati", "Committed"],
+  ["full", "Interi", "Whole rolls"], ["residual", "Residui", "Offcuts"], ["valued", "Valorizzati", "Valued"],
+];
+const warehouseOrderLabel = (order) => {
+  const num = getOrderNumber(order);
+  const name = composeClientName(order);
+  return `${/^\d/.test(num) ? `#${num}` : num}${name && name !== customerPendingText() ? ` · ${name}` : ""}`;
+};
+
+function warehouseModelItem(group) {
+  const it = state.lang === "it";
+  const health = getInventoryGroupHealth(group);
+  const measured = health.isMeasured;
+  const unit = measured ? "mq" : "u";
+  const available = Math.max(0, measured ? group.availableSqm : group.availableUnits);
+  const committed = measured ? group.committedSqm || 0 : group.committedUnits || 0;
+  const pieces = group.pieces.filter((item) => getInventoryPieceState(item) !== "evaso");
+  const countBy = (type) => pieces.filter((item) => getInventoryPieceDisplayType(item) === type).length;
+  const parts = measured
+    ? [
+        [countBy("intero"), it ? "bobina" : "roll", it ? "bobine" : "rolls"],
+        [countBy("residuo"), it ? "residuo" : "offcut", it ? "residui" : "offcuts"],
+        [countBy("taglio"), it ? "taglio" : "cut", it ? "tagli" : "cuts"],
+      ].filter(([n]) => n > 0).map(([n, one, many]) => formatCountLabel(n, one, many))
+    : [`${group.totalUnits} ${inferCatalogEntry(group.product)?.unitLabel || (it ? "unità" : "units")}`];
+  if (committed > 0) parts.push(`${it ? "impegnati" : "committed"} ${formatInventoryNumber(committed)} ${unit}`);
+  const value = getInventoryGroupValue(group);
+  if (value?.value > 0) parts.push(formatCurrency(value.value));
+  const alert = health.tone === "red" && group.demandOrders.length
+    ? (it
+      ? `${formatCountLabel(group.demandOrders.length, "ordine chiede", "ordini chiedono")} ${formatInventoryNumber(health.pending)} ${unit}${available > 0 ? `, disponibili ${formatInventoryNumber(available)}` : ""}`
+      : `${group.demandOrders.length} order(s) need ${formatInventoryNumber(health.pending)} ${unit}${available > 0 ? `, ${formatInventoryNumber(available)} available` : ""}`)
+    : "";
+  return {
+    key: group.product,
+    name: group.product,
+    measured,
+    unit,
+    tone: health.tone,
+    label: health.label,
+    availableText: formatInventoryNumber(available),
+    sub: parts.join(" · ") || (it ? "Nessun pezzo" : "No pieces"),
+    alert,
+    ids: group.pieces.map((piece) => String(piece.id)),
+  };
+}
+
+function warehouseModelList() {
+  const all = getInventorySummary();
+  const search = String(state.search.warehouse || "").trim().toLowerCase();
+  const filter = state.filters.warehouse || "all";
+  const items = all
+    .filter((group) => !search || [group.product, ...group.pieces.map((item) => `${item.width}x${item.length}`)].join(" ").toLowerCase().includes(search))
+    .filter((group) => matchesWarehouseInventoryFilter(group, filter))
+    .map(warehouseModelItem);
+  // Prima chi ha un problema (fabbisogno scoperto, sotto scorta), poi quelli
+  // con merce, in fondo quelli senza niente; dentro, in ordine di nome.
+  const rank = { red: 0, amber: 1, green: 2, slate: 3 };
+  items.sort((a, b) => (rank[a.tone] ?? 2) - (rank[b.tone] ?? 2) || a.name.localeCompare(b.name, "it", { numeric: true }));
+  return { items, total: all.length };
+}
+
+// Riquadri in cima: sempre sull'inventario intero, non sul filtro attivo.
+function warehouseKpis() {
+  const it = state.lang === "it";
+  const snapshot = getDashboardInventorySnapshot();
+  const isOffice = state.currentUser?.role === "office";
+  const valueTotals = isOffice ? getInventoryValueTotals() : null;
+  const tiles = [
+    { key: "available", value: Math.round(snapshot.totalAvailableSqm).toLocaleString("it-IT"), unit: "mq", label: it ? "disponibili" : "available" },
+    { value: Math.round(snapshot.totalCommittedSqm).toLocaleString("it-IT"), unit: "mq", label: it ? "impegnati negli ordini" : "committed to orders" },
+    {
+      value: String(snapshot.uncovered),
+      label: it ? "sotto scorta" : "low stock",
+      sub: snapshot.uncovered ? (it ? "fabbisogno non coperto · vedi" : "unmet demand · show") : (it ? "fabbisogno coperto" : "demand covered"),
+      tone: snapshot.uncovered ? "bad" : "",
+      filter: "demand",
+    },
+  ];
+  if (valueTotals) {
+    tiles.push({
+      value: formatCurrency(valueTotals.total),
+      label: it ? "valore in magazzino" : "stock value",
+      sub: valueTotals.missing ? (it ? `${valueTotals.missing} articoli senza costo` : `${valueTotals.missing} items unpriced`) : "",
+    });
+  } else {
+    tiles.push({ value: String(getInventorySummary().filter((group) => group.isModel).length), label: it ? "modelli di prato" : "turf models" });
+  }
+  return tiles;
+}
+
+function warehouseMissingModelNotice() {
+  const it = state.lang === "it";
+  const searchOrFilterActive = Boolean((state.search.warehouse || "").trim()) || (state.filters.warehouse && state.filters.warehouse !== "all");
+  const orders = searchOrFilterActive ? [] : getOrdersMissingTurfModel();
+  if (!orders.length) return "";
+  const sqm = orders.reduce((sum, order) => sum + getSafeOrderSqm(order), 0);
+  return `<div class="inv-missing-model">
+      <span>⚠ ${it
+        ? `${orders.length === 1 ? "1 ordine aperto" : `${orders.length} ordini aperti`} senza modello di prato (${Math.round(sqm)} mq): indicalo nell'ordine per calcolare il fabbisogno.`
+        : `${orders.length} open order(s) without a turf model (${Math.round(sqm)} sqm): set it on the order to compute demand.`}</span>
+      <span class="inv-missing-model-links">${orders.slice(0, 6).map((order) => `<button type="button" class="inv-missing-model-link" data-action="select-order" data-id="${escapeHtml(order.id)}" data-view="orders">${escapeHtml(getOrderNumber(order))} ${escapeHtml(composeClientName(order))}</button>`).join("")}</span>
+    </div>`;
+}
+
+function warehouseModelDetail(product) {
+  const group = getInventorySummary().find((item) => item.product === product);
+  if (!group) return null;
+  const it = state.lang === "it";
+  const item = warehouseModelItem(group);
+  const health = getInventoryGroupHealth(group);
+  const { measured, unit } = item;
+  const available = Math.max(0, measured ? toNumber(group.availableSqm) : toNumber(group.availableUnits));
+  const committed = measured ? toNumber(group.committedSqm || 0) : toNumber(group.committedUnits || 0);
+  const demand = measured ? toNumber(group.demandSqm || 0) : toNumber(group.demandUnits || 0);
+  const pieceCount = group.pieces.filter((piece) => getInventoryPieceState(piece) !== "evaso").length;
+  const orders = group.demandOrders.map((id) => state.orders.find((order) => order.id === id)).filter(Boolean);
+  const valueResult = (measured ? group.totalSqm : group.totalUnits) > 0 ? getInventoryGroupValue(group) : null;
+  const stats = [
+    { value: item.availableText, unit, label: it ? "disponibili" : "available" },
+    { value: formatInventoryNumber(committed), unit, label: it ? "impegnati negli ordini" : "committed to orders" },
+    {
+      value: formatInventoryNumber(demand),
+      unit,
+      label: it ? "chiesti dagli ordini aperti" : "needed by open orders",
+      sub: orders.length ? formatCountLabel(orders.length, it ? "ordine" : "order", it ? "ordini" : "orders") : "",
+      tone: health.tone === "red" ? "bad" : "",
+    },
+  ];
+  if (valueResult) {
+    stats.push({
+      value: valueResult.value == null ? "—" : formatCurrency(valueResult.value),
+      label: it ? "valore in magazzino" : "stock value",
+      sub: describeInventoryValue(valueResult),
+    });
+  }
+  const missing = Math.max(0, health.pending - available);
+  const alert = health.tone === "red" && (demand > 0 || committed > 0)
+    ? (it
+      ? `Mancano ${formatInventoryNumber(missing)} ${unit}: gli ordini aperti chiedono ancora ${formatInventoryNumber(health.pending)} ${unit}, ${available > 0 ? `disponibili ${formatInventoryNumber(available)} ${unit}` : "nessun pezzo disponibile"}.`
+      : `${formatInventoryNumber(missing)} ${unit} short: open orders still need ${formatInventoryNumber(health.pending)} ${unit}, ${available > 0 ? `${formatInventoryNumber(available)} ${unit} available` : "nothing available"}.`)
+    : "";
+  const shown = orders.slice(0, 12);
+  const ordersHtml = shown.map((order) => `<button type="button" class="mz-chip mz-order" data-action="open-modal" data-id="${escapeAttr(order.id)}" title="${escapeAttr(it ? "Apri l'ordine" : "Open the order")}">${escapeHtml(warehouseOrderLabel(order))}</button>`).join("")
+    + (orders.length > shown.length ? `<span class="mz-chip">+ ${orders.length - shown.length}</span>` : "");
+  return {
+    key: group.product,
+    name: group.product,
+    measured,
+    kind: group.isModel ? (it ? "Prato" : "Turf") : (it ? "Accessorio" : "Accessory"),
+    meta: measured ? formatCountLabel(pieceCount, it ? "pezzo" : "piece", it ? "pezzi" : "pieces") : `${group.totalUnits} ${inferCatalogEntry(group.product)?.unitLabel || (it ? "unità" : "units")}`,
+    tone: health.tone,
+    label: health.label,
+    stats,
+    alert,
+    ordersHtml,
+    ids: item.ids,
+    singlesHtml: measured ? renderInventorySinglesHtml(group) : "",
+    materialHtml: measured ? "" : renderInventoryMaterialHtml(group),
+    toolsHtml: renderInventoryToolsHtml(group),
+  };
+}
+
+const magazzinoModels = {
+  state: () => ({ filter: state.filters.warehouse || "all", search: state.search.warehouse || "" }),
+  set: ({ filter, search } = {}) => {
+    if (filter !== undefined) state.filters.warehouse = filter;
+    if (search !== undefined) state.search.warehouse = search;
+  },
+  filters: () => WAREHOUSE_FILTERS
+    .filter(([key]) => key !== "valued" || state.currentUser?.role === "office")
+    .map(([key, itLabel, enLabel]) => [key, state.lang === "it" ? itLabel : enLabel]),
+  list: () => warehouseModelList(),
+  kpis: () => warehouseKpis(),
+  notice: () => warehouseMissingModelNotice(),
+  detail: (product) => warehouseModelDetail(product),
+};
+
 function getMagazzinoView() {
   if (!magazzinoView) {
     magazzinoView = createMagazzinoView({
@@ -21154,13 +21043,19 @@ function getMagazzinoView() {
         state.warehouseTab = magazzinoTabOf(route);
         syncWarehouseTabs();
       },
+      models: magazzinoModels,
     });
   }
   return magazzinoView;
 }
 
+const WAREHOUSE_TABS = ["magazzino", "carico", "etichette"];
+const WAREHOUSE_TAB_ROUTES = { magazzino: "home", carico: "carico", etichette: "campate" };
+// Valori vecchi («giacenze», «campate») → Magazzino.
+const normalizeWarehouseTab = (tab) => (WAREHOUSE_TABS.includes(tab) ? tab : "magazzino");
+
 function syncWarehouseTabs() {
-  const tab = state.warehouseTab || "giacenze";
+  const tab = normalizeWarehouseTab(state.warehouseTab);
   const section = document.getElementById("warehouse");
   if (section) section.dataset.whTab = tab;
   document.querySelectorAll("#warehouse-tabs [data-warehouse-tab]").forEach((button) => {
@@ -21168,148 +21063,50 @@ function syncWarehouseTabs() {
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-pressed", active ? "true" : "false");
   });
-  // «Filtri» su telefono solo in Giacenze (nelle altre schede la barra non c'è).
-  try { updateMobileFilterFabVisibility(); } catch {}
 }
 
-const WAREHOUSE_TAB_ROUTES = { campate: "home", carico: "carico", etichette: "campate" };
 function setWarehouseTab(tab, { route = "", back = null } = {}) {
-  const next = ["giacenze", "campate", "carico", "etichette"].includes(tab) ? tab : "giacenze";
+  const next = normalizeWarehouseTab(tab);
   if (state.mobileDrillDetail) closeMobileDrillDetail({ skipHistory: true });
   state.warehouseTab = next;
   state.magazzinoBack = back;
-  if (next !== "giacenze") {
-    state.magazzinoRoute = route || WAREHOUSE_TAB_ROUTES[next];
-    state.magazzinoPendingRoute = state.magazzinoRoute;
-  }
+  state.magazzinoRoute = route || WAREHOUSE_TAB_ROUTES[next];
+  state.magazzinoPendingRoute = state.magazzinoRoute;
   renderWarehouse();
-  if (next === "giacenze") scrollCurrentViewToTop();
 }
 
-// Da Giacenze a una campata o a un pezzo, con «← Giacenze · prodotto» per tornare.
-function openMagazzinoFromGiacenze(route, product = "") {
-  const label = state.lang === "it" ? `Giacenze · ${product}` : `Stock · ${product}`;
-  setWarehouseTab("campate", {
-    route,
-    back: { label, onClick: () => { state.selectedInventoryProduct = product || state.selectedInventoryProduct; setWarehouseTab("giacenze"); } },
-  });
+// Scheda di un modello nel Magazzino.
+function openWarehouseModel(product) {
+  setWarehouseTab("magazzino", { route: modelRoute(product) });
 }
 
 function renderWarehouseMagazzino() {
-  const root = document.getElementById("warehouse-mz");
-  const onMagazzino = state.warehouseTab && state.warehouseTab !== "giacenze";
+  state.warehouseTab = normalizeWarehouseTab(state.warehouseTab);
   syncWarehouseTabs();
-  if (root) root.hidden = !onMagazzino;
-  if (!onMagazzino) {
-    magazzinoView?.close();
-    return false;
-  }
+  const root = document.getElementById("warehouse-mz");
+  if (root) root.hidden = false;
   const view = getMagazzinoView();
   // Le rese dovute ad altri dati (SSE) non devono riportare il modulo
-  // all'inizio: si riapre solo per un cambio di scheda o un link.
+  // all'inizio: si riapre solo per un cambio di scheda o un link; per il
+  // resto ridisegna elenco e scheda del modello con i dati nuovi.
   if (!view.isOpen || state.magazzinoPendingRoute) {
     view.open(state.magazzinoPendingRoute || state.magazzinoRoute || "home", { back: state.magazzinoBack });
     state.magazzinoPendingRoute = "";
+  } else {
+    view.refresh();
   }
-  return true;
 }
 
 function renderWarehouse() {
-  if (renderWarehouseMagazzino()) return;
-  ui.warehouseFilterTags.forEach((button) => {
-    button.classList.toggle("is-active", button.dataset.warehouseFilter === state.filters.warehouse);
-  });
-  // Riepilogo sempre sull'inventario intero, non sul filtro/ricerca attivi:
-  // deve dare un colpo d'occhio stabile, non cambiare mentre si esplora la lista.
-  if (ui.warehouseKpiStrip) {
-    const snapshot = getDashboardInventorySnapshot();
-    const turfCount = getInventorySummary().filter((group) => group.isModel).length;
-    const isOffice = state.currentUser?.role === "office";
-    if (isOffice) void loadQuoteCosts();
-    const valueTotals = isOffice ? getInventoryValueTotals() : null;
-    if (isOffice) reportInventoryValue();
-    const lastKpi = valueTotals
-      ? `<div class="inv-kpi inv-kpi-money" title="${escapeAttr(valueTotals.missing ? (state.lang === "it" ? `${valueTotals.missing} articoli in magazzino senza costo collegato` : `${valueTotals.missing} items without a linked cost`) : (state.lang === "it" ? "Tutti gli articoli hanno un costo" : "All items have a cost"))}"><span class="inv-kpi-value">${formatCurrency(valueTotals.total)}</span><span class="inv-kpi-label">${state.lang === "it" ? "Valore in magazzino" : "Stock value"}${valueTotals.missing ? ` · ${valueTotals.missing} ${state.lang === "it" ? "senza costo" : "unpriced"}` : ""}</span></div>`
-      : `<div class="inv-kpi"><span class="inv-kpi-value">${turfCount}</span><span class="inv-kpi-label">${state.lang === "it" ? "Prodotti prato" : "Turf products"}</span></div>`;
-    ui.warehouseKpiStrip.innerHTML = `
-      <div class="inv-kpi"><span class="inv-kpi-value">${Math.round(snapshot.totalAvailableSqm).toLocaleString("it-IT")} <small>mq</small></span><span class="inv-kpi-label">${state.lang === "it" ? "Disponibili" : "Available"}</span></div>
-      <div class="inv-kpi"><span class="inv-kpi-value">${Math.round(snapshot.totalCommittedSqm).toLocaleString("it-IT")} <small>mq</small></span><span class="inv-kpi-label">${state.lang === "it" ? "Impegnati" : "Committed"}</span></div>
-      <div class="inv-kpi${snapshot.uncovered > 0 ? " warn" : ""}"><span class="inv-kpi-value">${snapshot.uncovered}</span><span class="inv-kpi-label">${state.lang === "it" ? "Sotto scorta" : "Low stock"}</span></div>
-      ${lastKpi}
-    `;
+  if (state.currentUser?.role === "office") {
+    void loadQuoteCosts();
+    reportInventoryValue();
   }
-  const groups = getInventorySummary().filter((group) => {
-    const search = (state.search.warehouse || "").toLowerCase();
-    const matchesSearch = !search || [
-      group.product,
-      ...group.pieces.map((item) => `${item.width}x${item.length}`),
-    ].join(" ").toLowerCase().includes(search);
-    if (!matchesSearch) return false;
-    return matchesWarehouseInventoryFilter(group, state.filters.warehouse);
-  });
-
-  if (ui.inventorySummary) {
-    // Stesso messaggio generico ("nessuna giacenza") comparisse sia a
-    // magazzino davvero vuoto sia a una ricerca/filtro senza risultati —
-    // fuorviante: sembra che tutto l'inventario sia sparito invece che
-    // "prova a cercare qualcos'altro". Trovato nel giro bug del 5 ago 2026.
-    const searchOrFilterActive = Boolean((state.search.warehouse || "").trim()) || (state.filters.warehouse && state.filters.warehouse !== "all");
-    const emptyMessage = searchOrFilterActive
-      ? (state.lang === "it" ? "Nessun risultato per questa ricerca o filtro." : "No results for this search or filter.")
-      : (state.lang === "it" ? "Nessuna giacenza caricata. Inserisci i primi rotoli o residui dal pannello a destra." : "No stock loaded yet. Add the first rolls or offcuts from the right panel.");
-    const missingModelOrders = searchOrFilterActive ? [] : getOrdersMissingTurfModel();
-    const missingModelSqm = missingModelOrders.reduce((sum, order) => sum + getSafeOrderSqm(order), 0);
-    const missingModelNotice = missingModelOrders.length
-      ? `<div class="inv-missing-model">
-          <span>⚠ ${state.lang === "it"
-            ? `${missingModelOrders.length === 1 ? "1 ordine aperto" : `${missingModelOrders.length} ordini aperti`} senza modello di prato (${Math.round(missingModelSqm)} mq): indicalo nell'ordine per calcolare il fabbisogno.`
-            : `${missingModelOrders.length} open order(s) without a turf model (${Math.round(missingModelSqm)} sqm): set it on the order to compute demand.`}</span>
-          <span class="inv-missing-model-links">${missingModelOrders.slice(0, 6).map((order) => `<button type="button" class="inv-missing-model-link" data-action="select-order" data-id="${escapeHtml(order.id)}" data-view="orders">${escapeHtml(getOrderNumber(order))} ${escapeHtml(composeClientName(order))}</button>`).join("")}</span>
-        </div>`
-      : "";
-    if (!groups.some((group) => group.product === state.selectedInventoryProduct)) {
-      state.selectedInventoryProduct = groups[0]?.product || "";
-    }
-    ui.inventorySummary.innerHTML = missingModelNotice + (groups.length
-      ? `<div class="iv-list">${groups.map((group) => renderInventoryRow(group, group.product === state.selectedInventoryProduct)).join("")}</div>`
-      : `<div class="info-card">${emptyMessage}</div>`);
-    renderInventoryProductDetail(groups.find((group) => group.product === state.selectedInventoryProduct) || null);
-  }
-
+  renderWarehouseMagazzino();
   if (ui.inventoryForm && document.activeElement !== ui.inventoryForm.product) {
     ui.inventoryForm.quantity.value = ui.inventoryForm.quantity.value || "1";
   }
   updateInventoryFormUI();
-}
-
-function renderInventoryProductDetail(group) {
-  const it = state.lang === "it";
-  const container = document.getElementById("warehouse-product-detail");
-  const title = document.getElementById("warehouse-detail-title");
-  const meta = document.getElementById("warehouse-detail-meta");
-  const badge = document.getElementById("warehouse-detail-badge");
-  if (!container) return;
-  if (!group) {
-    container.innerHTML = "";
-    container.hidden = true;
-    if (title) title.textContent = it ? "Carica giacenza" : "Load stock";
-    if (meta) meta.textContent = it ? "Rotoli, residui o accessori" : "Rolls, offcuts or accessories";
-    if (badge) badge.innerHTML = "";
-    return;
-  }
-  const health = getInventoryGroupHealth(group);
-  const pieces = group.pieces.filter((item) => getInventoryPieceState(item) !== "evaso").length;
-  container.hidden = false;
-  if (title) title.textContent = group.product;
-  if (meta) {
-    meta.textContent = [
-      group.isModel ? (it ? "Prato" : "Turf") : (it ? "Accessorio" : "Accessory"),
-      health.isMeasured ? `${pieces} ${it ? "pezzi" : "pieces"}` : "",
-      group.demandOrders.length ? formatCountLabel(group.demandOrders.length, it ? "ordine in attesa" : "order waiting", it ? "ordini in attesa" : "orders waiting") : "",
-    ].filter(Boolean).join(" · ");
-  }
-  if (badge) badge.innerHTML = `<span class="oi-status tone-${health.tone}">${escapeHtml(health.label)}</span>`;
-  container.innerHTML = renderInventoryCard(group);
 }
 
 function updateInventoryFormUI() {
@@ -21372,22 +21169,21 @@ function updateInventoryFormUI() {
   }
 }
 
+// «+ Carica giacenza»: il modulo per rotoli, residui o accessori sta sopra
+// il Magazzino e si apre solo quando serve.
+function setInventoryLoadOpen(open) {
+  const section = document.getElementById("warehouse-load");
+  if (section) section.hidden = !open;
+  ui.inventoryJumpButton?.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
 function focusInventoryEntryForm() {
   if (!ui.inventoryForm) return;
-  if (state.warehouseTab && state.warehouseTab !== "giacenze") setWarehouseTab("giacenze");
-  const useMobileDrill = window.innerWidth <= MOBILE_DRILL_BREAKPOINT;
-  if (useMobileDrill) {
-    openMobileDrillDetail("warehouse", INVENTORY_ADD_DRILL_ID);
-  }
+  setInventoryLoadOpen(true);
   requestAnimationFrame(() => {
-    const detailPanel = document.querySelector("#warehouse .detail-panel");
-    if (useMobileDrill && detailPanel) detailPanel.scrollTop = 0;
-    ui.inventoryForm?.scrollIntoView({
-      behavior: useMobileDrill ? "auto" : "smooth",
-      block: "start",
-    });
+    document.getElementById("warehouse-load")?.scrollIntoView({ behavior: "smooth", block: "start" });
     requestAnimationFrame(() => {
-      ui.inventoryForm?.product?.focus();
+      ui.inventoryForm?.product?.focus({ preventScroll: true });
     });
   });
 }
@@ -36465,7 +36261,6 @@ async function saveInventory(event) {
       : "";
     if (warehouseSearch && savedGroupSearchText && !savedGroupSearchText.includes(warehouseSearch)) {
       state.search.warehouse = "";
-      if (ui.warehouseSearch) ui.warehouseSearch.value = "";
     }
     if (savedGroup && !matchesWarehouseInventoryFilter(savedGroup, state.filters.warehouse)) {
       state.filters.warehouse = savedGroup.isModel ? "turf" : "materials";
@@ -39541,11 +39336,7 @@ function handleGlobalClick(event) {
     return;
   }
   if (action === "select-inventory-product") {
-    selectInventoryProduct(button.dataset.product || "");
-    return;
-  }
-  if (action === "open-magazzino") {
-    openMagazzinoFromGiacenze(button.dataset.route || "home", button.dataset.product || "");
+    openWarehouseModel(button.dataset.product || "");
     return;
   }
   if (action === "prefill-inventory") {
@@ -44151,10 +43942,6 @@ bindEvent(ui.salesContentForm?.visibleToResellers, "change", saveSalesContentRes
 bindEvent(ui.salesContentNewButton, "click", createNewSalesContent);
 bindEvent(ui.salesContentDeleteButton, "click", deleteSalesContent);
 bindEvent(ui.salesContentAttachmentButton, "click", () => openAttachmentPicker("sales-content"));
-bindEvent(ui.warehouseSearch, "input", (event) => {
-  state.search.warehouse = event.target.value;
-  scheduleSearchRender("warehouse", renderWarehouse);
-});
 function handleInventorySuggestionSourceChange(event) {
   const control = event.target.closest("[data-action='update-manual-allocation-amount']");
   if (!control) return;
@@ -44210,11 +43997,6 @@ document.getElementById("warehouse-tabs")?.addEventListener("click", (event) => 
   const button = event.target.closest("[data-warehouse-tab]");
   if (button) setWarehouseTab(button.dataset.warehouseTab);
 });
-ui.warehouseFilterTags.forEach((button) => button.addEventListener("click", () => {
-  state.filters.warehouse = button.dataset.warehouseFilter;
-  ui.warehouseFilterTags.forEach((item) => item.classList.toggle("is-active", item === button));
-  renderWarehouse();
-}));
 ui.installationFilterTags.forEach((button) => button.addEventListener("click", () => {
   state.filters.installation = button.dataset.installationFilter;
   ui.installationFilterTags.forEach((item) => item.classList.toggle("is-active", item === button));
@@ -44352,6 +44134,7 @@ if (ui.inventoryForm) {
   ui.inventoryForm.variant?.addEventListener("change", updateInventoryFormUI);
 }
 bindEvent(ui.inventoryJumpButton, "click", focusInventoryEntryForm);
+bindEvent(document.getElementById("inventory-load-close"), "click", () => setInventoryLoadOpen(false));
 if (ui.shippingForm) {
   ui.shippingForm.addEventListener("submit", saveShipping);
 }

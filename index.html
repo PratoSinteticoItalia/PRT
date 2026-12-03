@@ -19,8 +19,8 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;800&family=JetBrains+Mono:wght@400&display=swap"
       rel="stylesheet"
     />
-    <link rel="preload" href="./styles.css?v=20261203-20261203-schema-mq-modello" as="style" />
-    <link rel="stylesheet" href="./styles.css?v=20261203-20261203-schema-mq-modello" />
+    <link rel="preload" href="./styles.css?v=20261203-magazzino-unico" as="style" />
+    <link rel="stylesheet" href="./styles.css?v=20261203-magazzino-unico" />
   </head>
   <body>
     <div id="shell-launch" class="shell-launch" aria-hidden="true">
@@ -1149,105 +1149,72 @@
             <div class="inline-actions">
               <a class="btn" id="warehouse-suppliers-button" href="#supplier-prices" data-action="open-dashboard-view" data-view="supplier-prices">Fornitori</a>
               <button class="btn" id="warehouse-export-btn" type="button" title="Esporta CSV inventario">↓ CSV</button>
-              <button class="btn primary" id="inventory-jump-button" type="button">+ Carica giacenza</button>
+              <button class="btn primary" id="inventory-jump-button" type="button" aria-controls="warehouse-load" aria-expanded="false">+ Carica giacenza</button>
             </div>
           </div>
 
-          <!-- Schede di Inventario (dic 2026): le giacenze di sempre più il
-               Magazzino (campate, carico container, etichette), che prima era
-               la pagina separata /magazzino. Contenuto delle ultime tre in
-               #warehouse-mz, disegnato da lib/magazzino-view.js. -->
+          <!-- Inventario (dic 2026): una pagina sola, il Magazzino (modelli,
+               schema delle pareti, scheda del modello), più carico container
+               ed etichette delle campate. Tutto in #warehouse-mz, disegnato da
+               lib/magazzino-view.js; «+ Carica giacenza» apre #warehouse-load. -->
           <nav class="wh-tabs" id="warehouse-tabs" aria-label="Sezioni di Inventario">
-            <button type="button" class="wh-tab is-active" data-warehouse-tab="giacenze" aria-pressed="true">Giacenze</button>
-            <button type="button" class="wh-tab" data-warehouse-tab="campate" aria-pressed="false">Campate</button>
+            <button type="button" class="wh-tab is-active" data-warehouse-tab="magazzino" aria-pressed="true">Magazzino</button>
             <button type="button" class="wh-tab" data-warehouse-tab="carico" aria-pressed="false">Carico container</button>
             <button type="button" class="wh-tab" data-warehouse-tab="etichette" aria-pressed="false">Campate ed etichette</button>
           </nav>
 
-          <div id="warehouse-mz" class="mz" hidden></div>
-
-          <div id="warehouse-kpi-strip" class="inv-kpi-strip"></div>
-
-          <div class="view-toolbar" id="warehouse-toolbar">
-            <label class="field toolbar-input view-search-field">
-              <span class="hidden">Cerca giacenze</span>
-              <input id="warehouse-search" class="text-input view-search-input" placeholder="Cerca prodotto, misura o residuo" />
-            </label>
-            <div class="filter-bar">
-              <button class="filter-btn warehouse-filter-tag is-active" data-warehouse-filter="all">Tutti</button>
-              <button class="filter-btn warehouse-filter-tag" data-warehouse-filter="turf">Prato</button>
-              <button class="filter-btn warehouse-filter-tag" data-warehouse-filter="materials">Accessori</button>
-              <button class="filter-btn warehouse-filter-tag" data-warehouse-filter="committed">Impegnati</button>
-              <button class="filter-btn warehouse-filter-tag" data-warehouse-filter="valued">Valorizzati</button>
-              <button class="filter-btn warehouse-filter-tag" data-warehouse-filter="full">Interi</button>
-              <button class="filter-btn warehouse-filter-tag" data-warehouse-filter="residual">Residui</button>
-              <button class="filter-btn warehouse-filter-tag" data-warehouse-filter="demand">Sotto scorta</button>
-            </div>
-          </div>
-
-          <div class="two-col">
-            <section>
-
-              <div id="inventory-summary" class="inventory-catalog"></div>
-            </section>
-
-            <section class="detail-panel">
-              <div class="detail-header iv-detail-header">
+          <section class="wh-load" id="warehouse-load" hidden>
+            <div class="panel-subsection iv-load-section">
+              <div class="subsection-head inventory-section-head">
                 <div>
-                  <div class="detail-title" id="warehouse-detail-title">Carica giacenza</div>
-                  <div class="detail-id" id="warehouse-detail-meta"></div>
+                  <h4>Carica giacenza</h4>
+                  <p class="subsection-copy">Rotoli, residui o accessori arrivati in magazzino. L'assegnazione agli ordini si fa da Spedizioni.</p>
                 </div>
-                <span id="warehouse-detail-badge" class="oi-detail-badge"></span>
-              </div>
-
-              <div id="warehouse-product-detail" class="iv-detail" hidden></div>
-
-              <div class="panel-subsection iv-load-section">
-                <div class="subsection-head inventory-section-head">
-                  <div>
-                    <h4>Carica giacenza</h4>
-                    <p class="subsection-copy">Rotoli, residui o accessori arrivati in magazzino. L'assegnazione agli ordini si fa da Spedizioni.</p>
-                  </div>
+                <div class="wh-load-actions">
                   <button type="button" id="inventory-submit-button" class="primary-button small-button">Aggiungi a magazzino</button>
+                  <button type="button" id="inventory-load-close" class="ghost-button small-button">Chiudi</button>
                 </div>
-                <form id="inventory-form" class="inline-form-grid">
-                  <label class="field field-full">
-                    <span>Prodotto</span>
-                    <input class="text-input" name="product" list="inventory-product-options" placeholder="Betulla 30 mm, Telo isolante..." />
-                  </label>
-                  <label class="field">
-                    <span>Quanti pezzi</span>
-                    <input class="text-input" name="quantity" placeholder="1" />
-                  </label>
-                  <label class="field" hidden>
-                    <span>Formato</span>
-                    <select class="text-input" name="variant">
-                      <option value="">Standard</option>
-                    </select>
-                  </label>
-                  <label class="field">
-                    <span>Larghezza</span>
-                    <input class="text-input" name="width" placeholder="2" />
-                  </label>
-                  <label class="field">
-                    <span>Lunghezza</span>
-                    <input class="text-input" name="length" placeholder="25" />
-                  </label>
-                  <label class="field">
-                    <span>Tipo pezzo</span>
-                    <select class="text-input" name="status">
-                      <option value="intero">Intero</option>
-                      <option value="residuo">Residuo</option>
-                    </select>
-                  </label>
-                  <label class="field field-full">
-                    <span>Note pezzo</span>
-                    <textarea class="text-input" name="note" rows="2" placeholder="Rotolo nuovo, residuo da ordine #2791, taglio utile..."></textarea>
-                  </label>
-                </form>
               </div>
-            </section>
-          </div>
+              <form id="inventory-form" class="inline-form-grid">
+                <label class="field field-full">
+                  <span>Prodotto</span>
+                  <input class="text-input" name="product" list="inventory-product-options" placeholder="Betulla 30 mm, Telo isolante..." />
+                </label>
+                <label class="field">
+                  <span>Quanti pezzi</span>
+                  <input class="text-input" name="quantity" placeholder="1" />
+                </label>
+                <label class="field" hidden>
+                  <span>Formato</span>
+                  <select class="text-input" name="variant">
+                    <option value="">Standard</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Larghezza</span>
+                  <input class="text-input" name="width" placeholder="2" />
+                </label>
+                <label class="field">
+                  <span>Lunghezza</span>
+                  <input class="text-input" name="length" placeholder="25" />
+                </label>
+                <label class="field">
+                  <span>Tipo pezzo</span>
+                  <select class="text-input" name="status">
+                    <option value="intero">Intero</option>
+                    <option value="residuo">Residuo</option>
+                  </select>
+                </label>
+                <label class="field field-full">
+                  <span>Note pezzo</span>
+                  <textarea class="text-input" name="note" rows="2" placeholder="Rotolo nuovo, residuo da ordine #2791, taglio utile..."></textarea>
+                </label>
+              </form>
+            </div>
+          </section>
+
+          <div id="warehouse-mz" class="mz"></div>
+
         </section>
 
         <section class="view" id="shipping">
@@ -2867,7 +2834,7 @@
     </dialog>
 
     <script src="./shipping-tariffs.js"></script>
-    <script src="./vendor/signature_pad.umd.min.js?v=20261203-20261203-schema-mq-modello" defer></script>
-    <script src="./app.js?v=20261203-20261203-schema-mq-modello" type="module"></script>
+    <script src="./vendor/signature_pad.umd.min.js?v=20261203-magazzino-unico" defer></script>
+    <script src="./app.js?v=20261203-magazzino-unico" type="module"></script>
   </body>
 </html>
