@@ -7,6 +7,8 @@ import {
   buildMagazzinoState,
   canonicalProducts,
   createMagazzinoApi,
+  createMagazzinoRecorder,
+  describeInventoryChanges,
   isMagazzinoPiece,
   isMaterialLot,
   magazzinoPieceType,
@@ -14,6 +16,7 @@ import {
   normalizeMagazzinoBays,
   normalizeResidueCode,
   RESIDUE_CODE_FIRST,
+  snapshotInventory,
 } from "../lib/magazzino.js";
 import { isForSamples, magazzinoTabOf, modelRoute, wallBays, nextFreeLetter, bayGroupOf, wallLayout, LABEL_FORMATS, perSheet, buildLabelsPdf, normalizeResidueCode as viewCode, codeRange, RESIDUE_LABEL_FORMATS } from "../lib/magazzino-view.js";
 
@@ -681,6 +684,65 @@ test("conta: accessori in unità, di meno (senza campata o fuori) e di più", ()
   assert.equal(more.log[0].text, "Conta di A1-1: Colla bicomponente: contati 15 secchi invece di 12 → 3 secchi da senza campata a A1-1");
 });
 
+// Trovato in più nella conta (4 dic 2026): prima dai senza campata, poi (con «add») pezzi nuovi.
+test("conta: quelle in più che non ci sono nemmeno senza campata entrano in inventario solo con «add»", () => {
+  const inventory = [roll("a", { location: "A1-1" }), roll("l1")];
+  const base = { op: "count", bay: "A1-1", rolls: [{ ids: ["a"], found: 3 }] };
+  const now = "2026-12-04T09:00:00.000Z";
+  const old = applyMagazzinoOp({ inventory, bays: BAYS, body: base, user, makePiece, now });
+  assert.equal(old.inventory.length, 2, "senza «add» (pagine di prima) non si crea niente");
+  const added = applyMagazzinoOp({ inventory, bays: BAYS, body: { ...base, add: true }, user, makePiece, now });
+  assert.equal(added.inventory.length, 3);
+  const made = added.inventory.find((p) => !["a", "l1"].includes(p.id));
+  assert.equal(made.location, "A1-1");
+  assert.equal(made.pieceState, "disponibile");
+  assert.equal(made.pieceType, "intero");
+  assert.equal(made.product, "Tasso 40 mm");
+  assert.equal(made.note, "Trovato nella conta di A1-1");
+  assert.deepEqual(added.createdIds, [made.id]);
+  assert.equal(added.inventory.find((p) => p.id === "l1").location, "A1-1");
+  assert.equal(added.log[0].text, "Conta di A1-1: Tasso 40 mm 2 × 25 m: contate 3 invece di 1 → 1 bobina da senza campata a A1-1; 1 bobina aggiunta all'inventario");
+
+  const acc = [lot("g", { location: "A1-1", units: 12 })];
+  const more = applyMagazzinoOp({ inventory: acc, bays: BAYS, body: { op: "count", bay: "A1-1", add: true, acc: [{ ids: ["g"], found: 14, unit: { one: "secchio", many: "secchi" } }] }, user, makePiece });
+  assert.equal(more.inventory.filter((p) => p.location === "A1-1").reduce((sum, p) => sum + p.units, 0), 14);
+  assert.equal(more.log[0].text, "Conta di A1-1: Colla bicomponente: contati 14 secchi invece di 12 → 2 secchi aggiunti all'inventario");
+});
+
+test("conta: si aggiunge quello che non risultava (bobine, residui, accessori)", () => {
+  const inventory = [roll("a", { location: "A1-1" }), roll("l1", { product: "Cedro 30 mm", pieceType: "residuo", length: 7 }), lot("h", { units: 3 })];
+  const body = {
+    op: "count", bay: "A1-1", add: true,
+    rolls: [{ ids: ["a"], found: 1 }],
+    extra: [
+      { kind: "residuo", product: "Cedro 30 mm", width: 2, length: 7, count: 2 },
+      { kind: "intero", product: "Betulla", width: "2", length: "25", count: 1 },
+      { kind: "acc", product: "Colla bicomponente", count: 5, unit: { one: "secchio", many: "secchi" } },
+    ],
+  };
+  const result = applyMagazzinoOp({ inventory, bays: BAYS, body, user, makePiece });
+  assert.equal(result.error, undefined);
+  const here = result.inventory.filter((p) => p.location === "A1-1");
+  assert.equal(result.inventory.find((p) => p.id === "l1").location, "A1-1", "il residuo uguale senza campata viene portato qui");
+  assert.equal(here.filter((p) => p.product === "Cedro 30 mm" && p.pieceType === "residuo").length, 2);
+  assert.equal(here.filter((p) => p.product === "Betulla" && p.pieceType === "intero" && p.width === 2 && p.length === 25).length, 1);
+  assert.equal(here.filter((p) => p.product === "Colla bicomponente").reduce((sum, p) => sum + p.units, 0), 5);
+  assert.equal(result.inventory.find((p) => p.id === "h").location, "A1-1", "il lotto senza campata (3) si sposta tutto qui");
+  assert.deepEqual(result.log.map((e) => e.text), [
+    "Conta di A1-1: trovati in più 2 residui Cedro 30 mm 2 × 7 m → 1 da senza campata; 1 aggiunto all'inventario",
+    "Conta di A1-1: trovata in più 1 bobina Betulla 2 × 25 m → 1 aggiunta all'inventario",
+    "Conta di A1-1: trovati in più 5 secchi Colla bicomponente → 3 secchi da senza campata; 2 secchi aggiunti all'inventario",
+  ]);
+  assert.equal(result.createdIds.length, 3);
+
+  const bad = (extra) => applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "count", bay: "A1-1", add: true, extra: [extra] }, user, makePiece }).error;
+  assert.equal(bad({ kind: "residuo", product: "", width: 2, length: 7, count: 1 }), "invalid_extra");
+  assert.equal(bad({ kind: "residuo", product: "Cedro", width: 0, length: 7, count: 1 }), "invalid_extra");
+  assert.equal(bad({ kind: "intero", product: "Cedro", width: 2, length: 25, count: 0 }), "invalid_extra");
+  assert.equal(bad({ kind: "tappeto", product: "Cedro", width: 2, length: 25, count: 1 }), "invalid_extra");
+  assert.equal(bad({ kind: "acc", product: "Colla", count: 1.5 }), "invalid_extra");
+});
+
 test("taglio fuori ordine: il pezzo si accorcia e resta dov'è con la sua etichetta", () => {
   const inventory = [roll("a", { location: "A1-1" }), roll("r", { pieceType: "residuo", length: 7.5, code: "R10002", location: "A1-2" }), roll("t", { pieceState: "impegnato" })];
   const ctx = (body) => ({ inventory, bays: BAYS, body: { op: "cut", ...body }, user });
@@ -702,4 +764,67 @@ test("taglio fuori ordine: il pezzo si accorcia e resta dov'è con la sua etiche
   assert.equal(applyMagazzinoOp(ctx({ id: "a", length: 25 })).error, "cut_too_long");
   assert.equal(applyMagazzinoOp(ctx({ id: "t", length: 1 })).error, "piece_committed");
   assert.equal(applyMagazzinoOp(ctx({ id: "zz", length: 1 })).error, "piece_not_found");
+});
+
+test("registro: Spedizioni che impegna, libera e fa uscire finisce in Movimenti", () => {
+  const start = [roll("a", { location: "A1-1", code: "R10001", length: 18 }), roll("b", { location: "A1-2" }), { id: "c", product: "Colla bicomponente", width: 0, length: 0, units: 10, pieceState: "disponibile", location: "TERRA" }];
+  const before = snapshotInventory(start);
+  // Taglio di 6 m dal residuo «a» (resta 12 m con il codice), bobina «b» intera, 3 secchi di colla.
+  const after = [
+    { ...start[0], length: 6, pieceType: "taglio", pieceState: "impegnato", code: "" },
+    { ...start[0], id: "a2", length: 12, pieceType: "residuo", pieceState: "disponibile" },
+    { ...start[1], pieceState: "impegnato" },
+    { ...start[2], units: 7 },
+    { ...start[2], id: "c2", units: 3, pieceState: "impegnato" },
+  ];
+  const [commit] = describeInventoryChanges(before, after, { mode: "impegno", order: { orderNumber: "2950" }, user });
+  assert.equal(commit.kind, "ordine");
+  assert.match(commit.text, /^Impegnato per #2950: /);
+  assert.match(commit.text, /taglio Tasso 40 mm 2 × 6 m \(A1-1\)/);
+  assert.match(commit.text, /bobina Tasso 40 mm 2 × 25 m \(A1-2\)/);
+  assert.match(commit.text, /3 pz Colla bicomponente \(TERRA\)/);
+  assert.match(commit.text, /resta residuo Tasso 40 mm 2 × 12 m R10001 \(A1-1\)/);
+  assert.deepEqual(commit.ids.sort(), ["a", "a2", "b", "c2"]);
+  assert.ok(commit.keys.includes("tasso 40 mm|2|25"));
+  assert.ok(commit.keys.includes("tasso 40 mm|2|18"), "anche il gruppo da cui è stato tagliato");
+  assert.equal(commit.byName, "Mario");
+
+  const out = describeInventoryChanges(snapshotInventory(after), after.map((p) => (p.pieceState === "impegnato" ? { ...p, pieceState: "evaso" } : p)), { mode: "uscita", order: "#2950" });
+  assert.equal(out[0].kind, "uscita");
+  assert.match(out[0].text, /^Uscito con #2950: taglio Tasso 40 mm 2 × 6 m/);
+
+  const freed = describeInventoryChanges(snapshotInventory(after), start, { mode: "libera", order: "2950" });
+  assert.match(freed[0].text, /^Liberato da #2950: torna disponibile /);
+  assert.match(freed[0].text, /3 pz Colla bicomponente \(TERRA\)/, "le unità tornano nel lotto e si dice");
+  assert.ok(freed[0].ids.includes("a2"), "il residuo riunito resta nello storico");
+
+  // Niente cambiato → niente righe.
+  assert.deepEqual(describeInventoryChanges(before, start, { mode: "impegno", order: "1" }), []);
+});
+
+test("registro: carico, elimina, azzera e rinomina dal gestionale", () => {
+  const start = [roll("a"), roll("b"), roll("c", { product: "Mogano" })];
+  const added = [roll("n1", { location: "A1-1" }), roll("n2", { location: "A1-1" }), ...start];
+  assert.equal(describeInventoryChanges(snapshotInventory(start), added, { mode: "carico" })[0].text, "Caricato da Carica giacenza: 2 bobine Tasso 40 mm 2 × 25 m (A1-1)");
+  assert.equal(describeInventoryChanges(snapshotInventory(start), start.slice(1), { mode: "elimina" })[0].text, "Eliminato dall'inventario: bobina Tasso 40 mm 2 × 25 m (senza campata)");
+  assert.equal(describeInventoryChanges(snapshotInventory(start), [start[2]], { mode: "azzera" })[0].kind, "scarto");
+  const renamed = describeInventoryChanges(snapshotInventory(start), [start[0], start[1], { ...start[2], product: "Mogano 40 mm" }], { mode: "rinomina" });
+  assert.equal(renamed[0].text, "Nome cambiato: «Mogano» → «Mogano 40 mm» su 1 pezzo");
+  assert.equal(renamed[0].kind, "nome");
+});
+
+test("registro: le righe si aggiungono al documento, un errore non blocca", async () => {
+  const docs = new Map([["magazzino_registro", { version: 4, entries: [{ id: "x", kind: "sposta", text: "vecchia" }] }]]);
+  const rec = createMagazzinoRecorder({ readDoc: async (key, fallback) => docs.get(key) ?? fallback, writeDoc: async (key, value) => { docs.set(key, value); }, newId: () => "id1" });
+  const store = { inventory: [roll("a")] };
+  const before = rec.snapshot(store);
+  store.inventory = [];
+  await rec.record(before, store, { mode: "elimina", user });
+  const log = docs.get("magazzino_registro");
+  assert.equal(log.version, 5);
+  assert.equal(log.entries.length, 2);
+  assert.equal(log.entries[1].kind, "scarto");
+  const broken = createMagazzinoRecorder({ readDoc: async () => { throw new Error("db giù"); }, writeDoc: async () => {} });
+  const quiet = console.error; console.error = () => {};
+  try { await broken.record(before, store, { mode: "elimina" }); } finally { console.error = quiet; }
 });

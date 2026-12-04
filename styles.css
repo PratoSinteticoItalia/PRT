@@ -31465,6 +31465,15 @@ button.crm-status-popover-item { width: 100%; text-align: left; font: inherit; b
 #warehouse .mz-cnt-d.is-ok { color: var(--mz-ok); font-size: 18px; }
 #warehouse .mz-cnt-d.is-less, #warehouse .mz-cnt-d.is-bad { background: var(--mz-bad-soft); color: var(--mz-bad); }
 #warehouse .mz-cnt-d.is-more { background: #e3eefc; color: #2f65b8; }
+/* Conta: quello trovato in più che non era in elenco (4 dic 2026). */
+#warehouse .mz-cnt-row.is-add { margin-top: 4px; background: #e9f2fd; }
+#warehouse .mz-cnt-row.is-add .mz-meta { color: #2f65b8; font-weight: 600; }
+#warehouse .mz-cnt-addbtn { width: 100%; margin-top: 8px; padding: 12px; border: 1.5px dashed #9bb9e3; background: #f5f9ff; color: #2f65b8; font-weight: 700; }
+#warehouse .mz-cnt-addbtn:hover { background: #e9f2fd; }
+#warehouse .mz-cnt-add { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding: 14px; border: 1.5px solid #9bb9e3; border-radius: 12px; background: #f5f9ff; }
+#warehouse .mz-cnt-add .mz-seg { align-self: flex-start; }
+#warehouse .mz-cnt-add select { width: 100%; }
+#warehouse .mz-cnt-add .mz-row { flex-wrap: wrap; }
 #warehouse .mz-cnt-seg { flex: none; min-width: 150px; }
 #warehouse .mz-cnt-seg .mz-seg-b { padding: 8px 10px; font-size: 13.5px; }
 #warehouse .mz-cnt-seg .mz-seg-b.is-miss.is-sel { background: var(--mz-bad); color: #fff; }
@@ -31618,6 +31627,9 @@ button.crm-status-popover-item { width: 100%; text-align: left; font: inherit; b
 #warehouse .mz-counted > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 #warehouse .mz-counted b { font-size: 15px; }
 #warehouse .mz-counted .mz-small { color: var(--ui-text); }
+#warehouse .mz-counted > .mz-counted-found { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; flex-basis: 100%; padding-top: 8px; border-top: 1px solid #b9d8c4; }
+#warehouse .mz-chip-go { border: 1px solid #9bb9e3; background: #fff; color: #2f65b8; font-weight: 650; text-decoration: none; }
+#warehouse .mz-chip-go:hover { background: #e9f2fd; }
 #warehouse .mz-countbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px; padding: 12px 16px; border: 1px solid #c9d7ee; border-radius: 14px; background: #eef3fb; color: #2a4f86; }
 #warehouse .mz-countbar.is-done { border-color: #b9d8c4; background: var(--mz-ok-soft); color: var(--mz-ok); }
 #warehouse .mz-countbar-t { display: flex; flex: 1 1 260px; flex-direction: column; gap: 3px; min-width: 0; }
@@ -31661,6 +31673,7 @@ html[lang="en"] #warehouse .mz-mcell.cnt-todo .mz-mcode::after { content: "to co
 #warehouse .mz-log-e.is-taglio .mz-log-k { background: #f8e8de; color: #8f4515; }
 #warehouse .mz-log-e.is-carico .mz-log-k { background: var(--mz-ok-soft); color: var(--mz-ok); }
 #warehouse .mz-log-e.is-tolti .mz-log-k { background: var(--mz-bad-soft); color: var(--mz-bad); }
+#warehouse .mz-log-e.is-ordini .mz-log-k { background: #fdf0d2; color: #8a5a00; }
 #warehouse .mz-log-m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; }
 #warehouse .mz-log-m .mz-who { display: inline; }
 #warehouse .mz-log-loc { padding: 0 7px; border-radius: 6px; background: #eef1ec; color: var(--ui-text); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; text-decoration: none; }

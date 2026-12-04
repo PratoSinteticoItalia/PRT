@@ -11,7 +11,7 @@ import { computeSupplierLandedCosts, hasSupplierInvoiceCosts, normalizeSupplierI
 import { renderQuoteLinkErrorPage, renderQuotePublicPage } from "./lib/quote-public-page.js";
 import { buildSalesRequestSearchPatterns } from "./lib/sales-search.js";
 import { createProvaRotoliApi } from "./lib/prova-rotoli-qr.js";
-import { createMagazzinoApi } from "./lib/magazzino.js";
+import { createMagazzinoApi, createMagazzinoRecorder, snapshotInventory } from "./lib/magazzino.js";
 import { createServer } from "node:http";
 import { mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
 import { createReadStream, existsSync, mkdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -14584,6 +14584,12 @@ async function handleFastInventoryItemsPost(req, res) {
     }
     // Scrivi anche nella tabella relazionale letta da getInventoryFromDb()
     for (const piece of payload.created) upsertInventoryItemToDb(piece).catch(() => {});
+    {
+      const afterInventory = Array.isArray(result.rows?.[0]?.inventory) ? result.rows[0].inventory : payload.created;
+      const createdIds = new Set(payload.created.map((piece) => String(piece.id)));
+      const before = snapshotInventory(afterInventory.filter((piece) => !createdIds.has(String(piece?.id))));
+      await magazzinoRecorder.record(before, { inventory: afterInventory }, { mode: "carico", user: sessionContext.user });
+    }
     broadcastStoreRevision(revision);
     return sendJson(
       res,
@@ -20811,9 +20817,11 @@ async function handleApi(req, res, url) {
     if (payload.error) {
       return sendJson(res, 400, { error: payload.error });
     }
+    const before = magazzinoRecorder.snapshot(store);
     store.inventory.unshift(...payload.created);
     await writeJson(STORE_PATH, store);
     for (const piece of payload.created) upsertInventoryItemToDb(piece).catch(() => {});
+    await magazzinoRecorder.record(before, store, { mode: "carico", user: currentUser });
     return sendJson(res, 200, store.inventory);
   }
 
@@ -20832,9 +20840,11 @@ async function handleApi(req, res, url) {
       .filter((item) => ids.has(String(item.id)) && normalizeInventoryPieceState(item.pieceState) === "disponibile")
       .map((item) => String(item.id));
     const deleting = new Set(toDeleteIds);
+    const before = magazzinoRecorder.snapshot(store);
     store.inventory = (store.inventory || []).filter((item) => !deleting.has(String(item.id)));
     await writeJson(STORE_PATH, store);
     await Promise.all(toDeleteIds.map((id) => deleteInventoryItemFromDb(id)));
+    await magazzinoRecorder.record(before, store, { mode: "azzera", user: currentUser });
     return sendJson(res, 200, { inventory: store.inventory, deleted: toDeleteIds.length, skipped: ids.size - toDeleteIds.length });
   }
 
@@ -20848,12 +20858,14 @@ async function handleApi(req, res, url) {
     const toDeleteIds = (store.inventory || [])
       .filter((item) => normalizeInventoryProductKey(item.product || "") === productKey && normalizeInventoryPieceState(item.pieceState) === "disponibile")
       .map((item) => item.id);
+    const before = magazzinoRecorder.snapshot(store);
     store.inventory = (store.inventory || []).filter((item) => (
       normalizeInventoryProductKey(item.product || "") !== productKey
       || normalizeInventoryPieceState(item.pieceState) !== "disponibile"
     ));
     await writeJson(STORE_PATH, store);
     for (const id of toDeleteIds) deleteInventoryItemFromDb(id).catch(() => {}); // dual-write SQL
+    await magazzinoRecorder.record(before, store, { mode: "azzera", user: currentUser });
     return sendJson(res, 200, store.inventory);
   }
 
@@ -20875,6 +20887,7 @@ async function handleApi(req, res, url) {
       return sendJson(res, 400, { error: "missing_new_product_name" });
     }
     const toUpdateIds = [];
+    const before = magazzinoRecorder.snapshot(store);
     store.inventory = (store.inventory || []).map((item) => {
       if (normalizeInventoryProductKey(item.product || "") !== productKey) return item;
       toUpdateIds.push(item.id);
@@ -20885,6 +20898,7 @@ async function handleApi(req, res, url) {
       const piece = store.inventory.find((item) => item.id === id);
       if (piece) upsertInventoryItemToDb(piece).catch(() => {}); // dual-write SQL
     }
+    await magazzinoRecorder.record(before, store, { mode: "rinomina", user: currentUser });
     return sendJson(res, 200, store.inventory);
   }
 
@@ -20894,9 +20908,11 @@ async function handleApi(req, res, url) {
     if (targetItem && normalizeInventoryPieceState(targetItem.pieceState) !== "disponibile") {
       return sendJson(res, 409, { error: "inventory_piece_not_available" });
     }
+    const before = magazzinoRecorder.snapshot(store);
     store.inventory = store.inventory.filter((item) => item.id !== itemId);
     await writeJson(STORE_PATH, store);
     deleteInventoryItemFromDb(itemId).catch(() => {});
+    await magazzinoRecorder.record(before, store, { mode: "elimina", user: currentUser });
     return sendJson(res, 200, store.inventory);
   }
 
@@ -20953,6 +20969,7 @@ async function handleApi(req, res, url) {
         ? order.operations.warehouse.inventoryAllocations
         : [];
       const hasActiveAllocations = existingOrderAllocations.some((item) => item.status === "impegnato");
+      const beforeRelease = hasActiveAllocations ? magazzinoRecorder.snapshot(store) : null;
       if (hasActiveAllocations) {
         const releaseResult = releaseInventoryCommitmentsForOrder(store, order);
         if (!releaseResult.ok) {
@@ -20973,6 +20990,7 @@ async function handleApi(req, res, url) {
       if (backfillInventoryIds(store)) {
         writeJson(STORE_PATH, store).catch((e) => console.error("[inventory/commit] backfill persist failed:", e?.message || e));
       }
+      const beforeCommit = magazzinoRecorder.snapshot(store);
       const clientSupplied = Array.isArray(body.suggestions);
       const debugSnapshot = {
         clientSupplied,
@@ -21059,6 +21077,8 @@ async function handleApi(req, res, url) {
         if (a.residuePieceId) commitPieceIds.add(a.residuePieceId);
       });
       store.inventory.filter((p) => commitPieceIds.has(p.id)).forEach((p) => upsertInventoryItemToDb(p).catch(() => {}));
+      if (beforeRelease) await magazzinoRecorder.record(beforeRelease, { inventory: [...beforeCommit.values()] }, { mode: "libera", order: result.order, user: currentUser });
+      await magazzinoRecorder.record(beforeCommit, store, { mode: "impegno", order: result.order, user: currentUser });
       return sendJson(res, 200, {
         order: result.order,
         inventory: store.inventory,
@@ -21075,8 +21095,10 @@ async function handleApi(req, res, url) {
     const order = store.orders.find((item) => item.id === orderId);
     if (!order) return sendJson(res, 404, { error: "order_not_found" });
     try {
+      const before = magazzinoRecorder.snapshot(store);
       const result = releaseInventoryCommitmentsForOrder(store, order);
       if (result?.ok === false) return sendJson(res, 409, result);
+      await magazzinoRecorder.record(before, store, { mode: "libera", order, user: currentUser });
       writeJson(STORE_PATH, store).catch((writeErr) => {
         console.error("[inventory/release] persist failed:", writeErr?.message || writeErr);
       });
@@ -21103,10 +21125,12 @@ async function handleApi(req, res, url) {
     const order = store.orders.find((item) => item.id === orderId);
     if (!order) return sendJson(res, 404, { error: "order_not_found" });
     try {
+      const before = magazzinoRecorder.snapshot(store);
       const result = fulfillInventoryCommitmentsForOrder(store, order);
       writeJson(STORE_PATH, store).catch((writeErr) => {
         console.error("[inventory/fulfill] persist failed:", writeErr?.message || writeErr);
       });
+      if (result.changed) await magazzinoRecorder.record(before, store, { mode: "uscita", order, user: currentUser });
       const fulfilledOrder = store.orders.find((o) => o.id === orderId);
       if (fulfilledOrder) upsertOrderToDb(fulfilledOrder, currentUser?.email || null).catch(() => {}); // dual-write SQL
       // Dual-write delle inventory piece evase (stato: evaso)
@@ -21559,9 +21583,11 @@ async function handleApi(req, res, url) {
       store.orders[orderIndex].operations.warehouse.fulfilledAt = new Date().toISOString();
     }
     if (shouldFulfillInventoryForOrder(store.orders[orderIndex])) {
+      const beforeFulfil = magazzinoRecorder.snapshot(store);
       const fulfillmentResult = fulfillInventoryCommitmentsForOrder(store, store.orders[orderIndex]);
       store.orders[orderIndex] = fulfillmentResult.order;
       if (fulfillmentResult.changed) {
+        await magazzinoRecorder.record(beforeFulfil, store, { mode: "uscita", order: store.orders[orderIndex], user: currentUser });
         // Dual-write piece state auto-evase
         const autoFulfillPieceIds = new Set(
           (current.operations?.warehouse?.inventoryAllocations || []).map((a) => a.pieceId).filter(Boolean),
@@ -21789,9 +21815,11 @@ async function handleApi(req, res, url) {
           linkedJob,
         ),
       };
+      const beforeFulfil = magazzinoRecorder.snapshot(store);
       const fulfillmentResult = fulfillInventoryCommitmentsForOrder(store, store.orders[orderIndex]);
       store.orders[orderIndex] = fulfillmentResult.order;
       await writeJson(STORE_PATH, store);
+      if (fulfillmentResult.changed) await magazzinoRecorder.record(beforeFulfil, store, { mode: "uscita", order: store.orders[orderIndex], user: currentUser });
       upsertOrderToDb(store.orders[orderIndex], currentUser?.email || null).catch(() => {}); // dual-write SQL
       return sendJson(res, 200, {
         ok: true,
@@ -22773,7 +22801,7 @@ const provaRotoliApi = createProvaRotoliApi({
 // Vedi lib/magazzino.js. Le POST passano dal lock globale (handleApi).
 const magazzinoDocMemo = new Map();
 const magazzinoDocPath = (key) => join(DATA_DIR, `${key}.json`);
-const magazzinoApi = createMagazzinoApi({
+const magazzinoDeps = {
   async readDoc(key, fallback) {
     const hit = magazzinoDocMemo.get(key);
     if (hit && Date.now() - hit.at < 2000) return hit.value;
@@ -22799,7 +22827,11 @@ const magazzinoApi = createMagazzinoApi({
   productKeyOf: (name) => normalizeInventoryProductKey(name),
   readBody: (req) => readBody(req, { maxBytes: 200_000 }),
   sendJson,
-});
+};
+const magazzinoApi = createMagazzinoApi(magazzinoDeps);
+// Registro Movimenti anche per Spedizioni (impegna/libera/uscita) e per
+// Carica giacenza, elimina, azzera e rinomina del gestionale.
+const magazzinoRecorder = createMagazzinoRecorder(magazzinoDeps);
 
 const server = createServer(async (req, res) => {
   const rawRequestPath = String(req.url || "/").split("?")[0] || "/";

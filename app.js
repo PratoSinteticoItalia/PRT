@@ -1,15 +1,15 @@
-import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261203-giro-conta-movimenti-3";
-import { translateItToEn } from "./lib/i18n-en.js?v=20261203-giro-conta-movimenti-3";
-import { createDomTranslator } from "./lib/i18n-dom.js?v=20261203-giro-conta-movimenti-3";
+import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261204-inventario-quattro-fix";
+import { translateItToEn } from "./lib/i18n-en.js?v=20261204-inventario-quattro-fix";
+import { createDomTranslator } from "./lib/i18n-dom.js?v=20261204-inventario-quattro-fix";
 import {
   isOfflineCacheablePath, offlineCacheKey, newClientRef, outboxBackoffMs, classifyReplayError,
   outboxReadyItems, outboxSummary, kvGet, kvSet, kvClear, outboxAdd, outboxAll, outboxPut, outboxDelete,
-} from "./lib/offline-store.js?v=20261203-giro-conta-movimenti-3";
-import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261203-giro-conta-movimenti-3";
-import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261203-giro-conta-movimenti-3";
-import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261203-giro-conta-movimenti-3";
-import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261203-giro-conta-movimenti-3";
-import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261203-giro-conta-movimenti-3';
+} from "./lib/offline-store.js?v=20261204-inventario-quattro-fix";
+import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261204-inventario-quattro-fix";
+import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261204-inventario-quattro-fix";
+import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261204-inventario-quattro-fix";
+import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261204-inventario-quattro-fix";
+import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261204-inventario-quattro-fix';
 // Matematica denaro (residuo, pagamenti, totali) — unica copia in lib/order-money.js,
 // pura e testata (test/order-money.test.js). Vedi Fase 0 hardening.
 import {
@@ -24,9 +24,9 @@ import {
   getOrderNetSubtotal,
   getOpenBalance,
   getCollectedAmount,
-} from "./lib/order-money.js?v=20261203-giro-conta-movimenti-3";
+} from "./lib/order-money.js?v=20261204-inventario-quattro-fix";
 // Derivazione regione dalla città (i clienti lasciano solo la località).
-import { regionForCity } from "./lib/geo.js?v=20261203-giro-conta-movimenti-3";
+import { regionForCity } from "./lib/geo.js?v=20261204-inventario-quattro-fix";
 // "Questo ordine ha ancora bisogno di azione logistica?" — unica copia in
 // lib/shipping-eligibility.js, pura e testata (test/shipping-eligibility.test.js).
 // Estratta per evitare che badge e bacheca tornino a divergere (vedi commento
@@ -45,7 +45,7 @@ import {
   getShippingStageLane,
   orderNeedsShippingAction,
   ddtOrderHasNumber,
-} from "./lib/shipping-eligibility.js?v=20261203-giro-conta-movimenti-3";
+} from "./lib/shipping-eligibility.js?v=20261204-inventario-quattro-fix";
 // Matematica riparto utili pose — unica copia in lib/profit-split.js, pura e
 // testata (test/profit-split.test.js). Vedi nota in cima a quel file.
 import {
@@ -56,7 +56,7 @@ import {
   isProfitSplitExpenseLineBlank,
   addProfitSplitExpenseLine,
   computeProfitSplitScenario as computeProfitSplitScenarioPure,
-} from "./lib/profit-split.js?v=20261203-giro-conta-movimenti-3";
+} from "./lib/profit-split.js?v=20261204-inventario-quattro-fix";
 // Motore di prezzo del preventivo — unica copia PURA e testata in
 // lib/preventivo-pricing.js (test/preventivo-pricing.test.js). Fase 1 della
 // riscrittura nativa del generatore: primitiva IVA unica (applyIva) condivisa tra
@@ -71,15 +71,15 @@ import {
   ACCESSORIES as PREVENTIVO_ACCESSORIES,
   PRODUCTS as PREVENTIVO_PRODUCTS,
   IVA_RATE as PREVENTIVO_IVA_RATE,
-} from "./lib/preventivo-pricing.js?v=20261203-giro-conta-movimenti-3";
-import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261203-giro-conta-movimenti-3";
-import { inventoryStockValue } from "./lib/inventory-value.js?v=20261203-giro-conta-movimenti-3";
-import { createMagazzinoView, magazzinoTabOf, modelRoute } from "./lib/magazzino-view.js?v=20261203-giro-conta-movimenti-3";
-import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261203-giro-conta-movimenti-3";
-import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261203-giro-conta-movimenti-3";
-import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261203-giro-conta-movimenti-3";
-import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261203-giro-conta-movimenti-3";
-import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261203-giro-conta-movimenti-3";
+} from "./lib/preventivo-pricing.js?v=20261204-inventario-quattro-fix";
+import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261204-inventario-quattro-fix";
+import { inventoryStockValue } from "./lib/inventory-value.js?v=20261204-inventario-quattro-fix";
+import { createMagazzinoView, magazzinoTabOf, modelRoute } from "./lib/magazzino-view.js?v=20261204-inventario-quattro-fix";
+import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261204-inventario-quattro-fix";
+import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261204-inventario-quattro-fix";
+import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261204-inventario-quattro-fix";
+import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261204-inventario-quattro-fix";
+import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261204-inventario-quattro-fix";
 import {
   DEFAULT_SALES_ASSIGNMENTS,
   getSalesAssignmentOptionLabels,
@@ -87,13 +87,13 @@ import {
   normalizeSalesAssignmentFilterValue,
   normalizeSalesAssignmentKey,
   normalizeSalesAssignmentValue,
-} from "./lib/sales-assignment.js?v=20261203-giro-conta-movimenti-3";
+} from "./lib/sales-assignment.js?v=20261204-inventario-quattro-fix";
 import {
   canAdvanceSurveyStatus,
   describeSurveyForNotification,
   normalizeSurveyRecord,
   SURVEY_STATUS_RANK,
-} from "./lib/surveys.js?v=20261203-giro-conta-movimenti-3";
+} from "./lib/surveys.js?v=20261204-inventario-quattro-fix";
 
 // Prezzi/nome prato editabili + nuovi modelli da Impostazioni → Dati tecnici
 // prodotti: questa è la lista "effettiva" (default + override + modelli
@@ -107,7 +107,7 @@ function getEffectivePreventivoProducts() {
   return mergeCustomProductsPure(applyProductOverridesPure(PREVENTIVO_PRODUCTS, overrides), overrides);
 }
 
-const APP_SHELL_VERSION = "20261203-giro-conta-movimenti-3";
+const APP_SHELL_VERSION = "20261204-inventario-quattro-fix";
 const APP_SHELL_VERSION_STORAGE_KEY = "psi-shell-version";
 const RDF_PORTAL_URL = "https://rdf.spedisci.online/login";
 const crews = ["Alpha", "Beta", "Delta"];
@@ -1248,12 +1248,28 @@ function readLaunchParams() {
   const hashView = normalizeLaunchView(window.location.hash);
   const requestedView = normalizeLaunchView(params.get("view") || hashView);
   const plannerFlag = String(params.get("planner") || params.get("prefill") || "").trim().toLowerCase();
+  // Dentro Inventario l'indirizzo è #warehouse/<schermata> (es. #warehouse/c-A1):
+  // ricaricando la pagina si resta sulla stessa campata.
+  const [hashBase, hashRest] = splitLaunchHash(window.location.hash);
+  let hashRoute = "";
+  if (hashBase === "warehouse" && hashRest) {
+    try { hashRoute = decodeURIComponent(hashRest); } catch { hashRoute = hashRest; }
+  }
   return {
     requestedView,
     usePlannerPrefill: plannerFlag === "1" || plannerFlag === "true" || plannerFlag === "garden-planner",
     // Etichette QR delle campate: /magazzino#c-A1-1 → /?view=warehouse&mz=c-A1-1
-    magazzinoRoute: String(params.get("mz") || "").trim().slice(0, 200),
+    magazzinoRoute: String(params.get("mz") || hashRoute || "").trim().slice(0, 200),
   };
+}
+
+// «#warehouse/c-A1» → ["warehouse", "c-A1"]: la parte dopo la barra è la
+// schermata dentro la vista (si divide prima di decodificare, perché un nome
+// come «Ciottolo bianco 25/40» contiene a sua volta una barra).
+function splitLaunchHash(value = "") {
+  const raw = String(value || "").replace(/^#/, "");
+  const at = raw.indexOf("/");
+  return at < 0 ? [raw, ""] : [raw.slice(0, at), raw.slice(at + 1)];
 }
 
 // Pagine tolte: un vecchio link porta dove sono finite. "Completati" è il
@@ -1266,11 +1282,12 @@ function resolveRetiredView(view) {
 }
 
 function normalizeLaunchView(value = "") {
+  const [base] = splitLaunchHash(value);
   let view;
   try {
-    view = decodeURIComponent(String(value || "").replace(/^#/, "")).trim();
+    view = decodeURIComponent(base).trim();
   } catch {
-    view = String(value || "").replace(/^#/, "").trim();
+    view = base.trim();
   }
   return resolveRetiredView(view);
 }
@@ -20916,7 +20933,7 @@ function warehouseModelList() {
   const search = String(state.search.warehouse || "").trim().toLowerCase();
   const filter = state.filters.warehouse || "all";
   const items = all
-    .filter((group) => !search || [group.product, ...group.pieces.map((item) => `${item.width}x${item.length}`)].join(" ").toLowerCase().includes(search))
+    .filter((group) => !search || [group.product, ...group.pieces.map((item) => `${item.width}x${item.length} ${item.product || ""}`)].join(" ").toLowerCase().includes(search))
     .filter((group) => matchesWarehouseInventoryFilter(group, filter))
     .map(warehouseModelItem);
   // Prima chi ha un problema (fabbisogno scoperto, sotto scorta), poi quelli
@@ -20953,6 +20970,32 @@ function warehouseKpis() {
     tiles.push({ value: String(getInventorySummary().filter((group) => group.isModel).length), label: it ? "modelli di prato" : "turf models" });
   }
   return tiles;
+}
+
+// Nomi che il catalogo non conosce ma con la misura (es. «Faro 45 mm» scritto
+// a mano in un carico): per il gestionale sono accessori a pezzi e i loro mq
+// non entrano nei totali, mentre nelle campate si vedono come prato (4 dic 2026).
+function getUncataloguedMeasuredGroups() {
+  return getInventorySummary()
+    .filter((group) => !inferCatalogEntry(group.product))
+    .map((group) => {
+      const pieces = group.pieces.filter((item) => getInventoryPieceState(item) !== "evaso" && toNumber(item.width) > 0 && toNumber(item.length) > 0 && Math.max(1, Math.round(toNumber(item.units) || 1)) === 1);
+      return { group, sqm: pieces.reduce((sum, item) => sum + toNumber(item.width) * toNumber(item.length), 0), count: pieces.length };
+    })
+    .filter((x) => x.count > 0);
+}
+
+function warehouseUncataloguedNotice() {
+  const it = state.lang === "it";
+  const list = getUncataloguedMeasuredGroups();
+  if (!list.length) return "";
+  const sqm = list.reduce((sum, x) => sum + x.sqm, 0);
+  return `<div class="inv-missing-model">
+      <span>⚠ ${it
+        ? `${list.length === 1 ? "1 nome non è" : `${list.length} nomi non sono`} nel catalogo: ${Math.round(sqm)} mq di prato non entrano nei totali. Apri ${list.length === 1 ? "il modello" : "ognuno"} e usa «Rinomina» con il nome giusto, oppure aggiungi il modello in Impostazioni → Prodotti e listino.`
+        : `${list.length} name(s) are not in the catalogue: ${Math.round(sqm)} sqm of turf are left out of the totals. Open each one and use «Rename» with the right name, or add the model in Settings → Products and price list.`}</span>
+      <span class="inv-missing-model-links">${list.map((x) => `<button type="button" class="inv-missing-model-link" data-action="select-inventory-product" data-product="${escapeAttr(x.group.product)}">${escapeHtml(x.group.product)} · ${formatInventoryNumber(Math.round(x.sqm))} mq</button>`).join("")}</span>
+    </div>`;
 }
 
 function warehouseMissingModelNotice() {
@@ -21002,7 +21045,12 @@ function warehouseModelDetail(product) {
     });
   }
   const missing = Math.max(0, health.pending - available);
-  const alert = health.tone === "red" && (demand > 0 || committed > 0)
+  const uncatalogued = getUncataloguedMeasuredGroups().find((x) => x.group.product === group.product);
+  const alert = uncatalogued
+    ? (it
+      ? `«${group.product}» non è nel catalogo: i suoi ${formatInventoryNumber(Math.round(uncatalogued.sqm))} mq non entrano nei totali del prato. Usa «Rinomina» qui sotto con il nome giusto, oppure aggiungi il modello in Impostazioni → Prodotti e listino.`
+      : `«${group.product}» is not in the catalogue: its ${formatInventoryNumber(Math.round(uncatalogued.sqm))} sqm are left out of the turf totals. Use «Rename» below with the right name, or add the model in Settings → Products and price list.`)
+    : health.tone === "red" && (demand > 0 || committed > 0)
     ? (it
       ? `Mancano ${formatInventoryNumber(missing)} ${unit}: gli ordini aperti chiedono ancora ${formatInventoryNumber(health.pending)} ${unit}, ${available > 0 ? `disponibili ${formatInventoryNumber(available)} ${unit}` : "nessun pezzo disponibile"}.`
       : `${formatInventoryNumber(missing)} ${unit} short: open orders still need ${formatInventoryNumber(health.pending)} ${unit}, ${available > 0 ? `${formatInventoryNumber(available)} ${unit} available` : "nothing available"}.`)
@@ -21040,18 +21088,28 @@ const magazzinoModels = {
     .map(([key, itLabel, enLabel]) => [key, state.lang === "it" ? itLabel : enLabel]),
   list: () => warehouseModelList(),
   kpis: () => warehouseKpis(),
-  notice: () => warehouseMissingModelNotice(),
+  notice: () => `${warehouseUncataloguedNotice()}${warehouseMissingModelNotice()}`,
   detail: (product) => warehouseModelDetail(product),
   // Unità di un accessorio («secchio», «secchi», «pezzi»…) per le campate.
   unit: (product, n) => inventoryUnitLabel({ product }, n),
+  // Catalogo (4 dic 2026): nel Carico container e nella conta si sceglie un
+  // nome che il gestionale riconosce. kind: turf | material | measured (telo).
+  catalog: () => getInventoryCatalog().map((entry) => ({ key: entry.key, label: entry.label, kind: catalogKindOf(entry) })),
+  catalogKey: (name) => inferCatalogEntry(name)?.key || "",
+  catalogKind: (name) => catalogKindOf(inferCatalogEntry(name)),
+  catalogLabel: (name) => inferCatalogEntry(name)?.label || "",
 };
+function catalogKindOf(entry) {
+  if (!entry) return "";
+  return entry.type === "turf" ? "turf" : entry.stockMode === "measured" ? "measured" : "material";
+}
 
 function getMagazzinoView() {
   if (!magazzinoView) {
     magazzinoView = createMagazzinoView({
       root: document.getElementById("warehouse-mz"),
       toast: (text, kind) => showToast(text, kind === "warning" ? "warning" : "success"),
-      onRoute: (route) => {
+      onRoute: (route, { replace = false } = {}) => {
         state.magazzinoRoute = route;
         state.warehouseTab = magazzinoTabOf(route);
         syncWarehouseTabs();
@@ -21059,11 +21117,43 @@ function getMagazzinoView() {
         // si accorcia sul telefono (vedi styles.css): si vede subito la campata.
         const section = document.getElementById("warehouse");
         if (section) section.dataset.mzDetail = ["home", "carico", "campate"].includes(route) ? "" : "1";
+        syncMagazzinoHistory(route, { replace });
       },
       models: magazzinoModels,
     });
   }
   return magazzinoView;
+}
+
+// Cronologia del browser dentro Inventario (4 dic 2026): ogni schermata del
+// Magazzino (campata, pezzo, modello…) è un passo, così il tasto «indietro»
+// del telefono torna alla schermata di prima invece di uscire da Inventario,
+// e l'indirizzo #warehouse/<schermata> fa restare lì anche ricaricando.
+// Mentre setView disegna la vista non si scrive niente: la voce la aggiunge
+// setView stessa (historyEntryForView) dopo il disegno.
+let viewSwitchInProgress = false;
+const magazzinoHash = (route) => (!route || route === "home" ? "#warehouse" : `#warehouse/${encodeURIComponent(route)}`);
+function historyEntryForView(view) {
+  if (view === "warehouse") {
+    const mz = state.magazzinoRoute || "home";
+    return { state: { view, mz }, url: magazzinoHash(mz) };
+  }
+  return { state: { view }, url: `#${view}` };
+}
+function syncMagazzinoHistory(route, { replace = false } = {}) {
+  if (viewSwitchInProgress || state.currentView !== "warehouse") return;
+  const mz = route || "home";
+  const url = magazzinoHash(mz);
+  const cur = window.history.state;
+  try {
+    if (cur && cur.view === "warehouse" && (cur.mz || "home") === mz) {
+      if (window.location.hash !== url) window.history.replaceState({ ...cur, mz }, "", url);
+      return;
+    }
+    // Prima schermata dopo l'apertura della pagina (voce senza vista): si sostituisce.
+    if (replace || !cur || cur.view !== "warehouse") window.history.replaceState({ view: "warehouse", mz }, "", url);
+    else window.history.pushState({ view: "warehouse", mz }, "", url);
+  } catch {}
 }
 
 const WAREHOUSE_TABS = ["magazzino", "carico", "etichette"];
@@ -35754,7 +35844,8 @@ function setView(view, { pushHistory = true } = {}) {
   // Install/Accounting non hanno il problema: i loro pannelli stanno dentro la
   // .view, che viene nascosta.
   applyShippingDrawerState();
-  renderCurrentViewOnly(nextView);
+  viewSwitchInProgress = true;
+  try { renderCurrentViewOnly(nextView); } finally { viewSwitchInProgress = false; }
   // Aggiorna la tab attiva della bottom-nav mobile anche quando la view cambia
   // in modo programmatico (deep-link ?view=, chip ordine in chat, drill-down...)
   // e non solo via click diretto su .nav-link/.mbn-tab (vedi hook dedicato più
@@ -35773,7 +35864,8 @@ function setView(view, { pushHistory = true } = {}) {
   }
   if (nextView !== previousView) {
     if (pushHistory) {
-      window.history.pushState({ view: nextView }, "", `#${nextView}`);
+      const entry = historyEntryForView(nextView);
+      window.history.pushState(entry.state, "", entry.url);
     }
     // Se passi da una view che aveva filter sheet aperto a una nuova view,
     // chiudi il sheet (puntava ai filtri della view precedente)
@@ -35924,6 +36016,22 @@ window.addEventListener("popstate", (event) => {
     const targetView = event.state?.view || currentView;
     if (targetView === currentView) return;
     setView(targetView, { pushHistory: false });
+    return;
+  }
+  // Inventario: la voce porta anche la schermata del Magazzino (campata,
+  // pezzo, modello): «indietro» torna lì invece di uscire dalla pagina.
+  if (event.state?.view === "warehouse" && getAllowedViewsForRole().includes("warehouse")) {
+    const mz = String(event.state.mz || "home");
+    state.magazzinoBack = null;
+    if (state.currentView === "warehouse") {
+      const view = getMagazzinoView();
+      if (view.route !== mz) view.open(mz);
+      return;
+    }
+    state.warehouseTab = magazzinoTabOf(mz);
+    state.magazzinoRoute = mz;
+    state.magazzinoPendingRoute = mz;
+    setView("warehouse", { pushHistory: false });
     return;
   }
   // Fallback sulla view corrente (non "dashboard" fisso): una history entry
@@ -36211,6 +36319,17 @@ async function saveInventory(event) {
     return;
   }
   const config = getInventoryProductConfig(product);
+  // Un nome che il catalogo non conosce diventa un accessorio a pezzi, senza
+  // misura: se era un prato scritto male, i suoi mq sparirebbero dai totali.
+  if (!inferCatalogEntry(product)) {
+    const message = state.lang === "it"
+      ? `«${product}» non è nel catalogo: lo carico come accessorio a pezzi, senza misura. Se è un prato, annulla e scegli il nome dall'elenco (o aggiungi il modello in Impostazioni → Prodotti e listino).`
+      : `«${product}» is not in the catalogue: it will be loaded as an accessory counted in pieces, without size. If it is turf, cancel and pick the name from the list (or add the model in Settings → Products and price list).`;
+    if (!window.confirm(message)) {
+      ui.inventoryForm.product?.focus();
+      return;
+    }
+  }
   if (config.isMeasured) {
     const widthValue = toNumber(form.get("width"));
     const lengthValue = toNumber(form.get("length"));
@@ -39292,6 +39411,22 @@ function handleGlobalClick(event) {
     return;
   }
   if (action === "delete-inventory-piece") {
+    // La × toglieva il pezzo al primo clic, senza chiedere (4 dic 2026): ora
+    // dice cosa sparisce e da dove; l'eliminazione resta scritta in Movimenti.
+    const piece = (state.inventory || []).find((item) => String(item.id || "") === String(id || ""));
+    if (piece) {
+      const it = state.lang === "it";
+      const num = (value) => String(Math.round((Number(value) || 0) * 100) / 100).replace(".", it ? "," : ".");
+      const units = Math.max(1, Math.round(Number(piece.units) || 1));
+      const measured = Number(piece.width) > 0 && Number(piece.length) > 0 && units === 1;
+      const size = measured ? ` ${num(piece.width)} × ${num(piece.length)} m` : ` (${units} ${it ? "pz" : "pcs"})`;
+      const place = String(piece.location || "").trim() || (it ? "senza campata" : "no bay");
+      const what = `${String(piece.product || "").trim() || "—"}${size}${piece.code ? ` ${piece.code}` : ""} · ${place}`;
+      const ok = window.confirm(it
+        ? `Tolgo dall'inventario ${what}?\nResta scritto in Movimenti.`
+        : `Remove ${what} from stock?\nIt stays recorded in Movements.`);
+      if (!ok) return;
+    }
     removeInventoryPieceById(id).catch(() => {
       setStatus(
         ui.ordersStatus,
