@@ -652,6 +652,22 @@ test("conta: tutto giusto segna solo la data; quello che manca resta senza campa
   assert.equal(empty.log[0].text, "Conta di TERRA: tutto giusto (vuota)");
 });
 
+test("conta: il residuo c'è ma con un'altra misura, si corregge insieme alla conta", () => {
+  const inventory = [roll("r", { location: "A1-1", pieceType: "residuo", length: 8.5, code: "R10001" }), roll("s", { location: "A1-1", pieceType: "residuo", length: 6 })];
+  const ctx = (pieces) => ({ inventory, bays: BAYS, body: { op: "count", bay: "A1-1", pieces }, user, makePiece, newId: () => `e${++seq}` });
+  const fixed = applyMagazzinoOp(ctx([{ id: "r", found: true, width: 2, length: 6 }, { id: "s", found: true }]));
+  assert.equal(fixed.error, undefined);
+  const r = fixed.inventory.find((p) => p.id === "r");
+  assert.equal(r.length, 6); assert.equal(r.sqm, 12); assert.equal(r.code, "R10001", "l'etichetta resta"); assert.equal(r.location, "A1-1");
+  assert.deepEqual(fixed.changed.map((p) => p.id), ["r"]);
+  assert.equal(fixed.log[0].text, "Conta di A1-1: residuo Tasso 40 mm (R10001): misura 2 × 8,5 m → 2 × 6 m");
+  const same = applyMagazzinoOp(ctx([{ id: "r", found: true, width: 2, length: 8.5 }]));
+  assert.equal(same.inventory, undefined, "stessa misura: niente da cambiare");
+  assert.equal(applyMagazzinoOp(ctx([{ id: "r", found: true, width: 2, length: 0 }])).error, "invalid_dimensions");
+  const gone = applyMagazzinoOp(ctx([{ id: "r", found: false, width: 2, length: 6 }]));
+  assert.equal(gone.inventory.find((p) => p.id === "r").length, 8.5, "se manca, la misura non si tocca");
+});
+
 test("conta: quelle in più si prendono dai pezzi uguali senza campata", () => {
   const inventory = [roll("a", { location: "A1-1" }), roll("l1"), roll("l2", { length: 20 }), roll("l3")];
   const result = applyMagazzinoOp({ inventory, bays: BAYS, body: { op: "count", bay: "A1-1", rolls: [{ ids: ["a"], found: 4 }] }, user, makePiece });

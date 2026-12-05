@@ -14511,7 +14511,8 @@ function buildInventoryItemsFromBody(body = {}) {
   // UN SOLO stampo: tutti i pezzi passano da normalizeInventoryPieceRecord
   // (single source of truth per la forma del pezzo: pieceType + pieceState +
   // status derivato + dimensioni). Niente più oggetti costruiti a mano.
-  const base = { product, width, length, variant, note, pieceType, pieceState: "disponibile" };
+  // Campata (5 dic 2026): da «+ Carica giacenza» il pezzo può entrare già al suo posto.
+  const base = { product, width, length, variant, note, pieceType, pieceState: "disponibile", location: body.location };
   const created = measured
     // Misurato (rotolo): "count" rotoli distinti, ognuno units=1
     ? Array.from({ length: count }, () => normalizeInventoryPieceRecord({ ...base, units: 1 }))

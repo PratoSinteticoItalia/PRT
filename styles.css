@@ -20711,13 +20711,23 @@ body {
   animation: none;
 }
 
-/* Mobile: sopra bottom nav */
+/* Mobile: sopra bottom nav. Da chiuso è una linguetta attaccata al bordo
+   sinistro (copre solo il margine, non l'inizio delle righe) e sparisce
+   mentre si scorre la pagina (classe is-scrolling da app.js). A destra no:
+   lì c'è il pulsante dei filtri di Richieste e Contabilità. (5 dic 2026) */
 @media (max-width: 980px) {
   .timesheet-banner:not(.is-expanded) {
     bottom: calc(74px + env(safe-area-inset-bottom));
     right: auto;
-    left: 12px;
+    left: 0;
+    width: 24px;
+    height: 44px;
+    border-left: 0;
+    border-radius: 0 12px 12px 0;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.14);
   }
+  .timesheet-banner:not(.is-expanded) .ts-banner-icon { width: 10px; height: 10px; }
+  .timesheet-banner.is-scrolling:not(.is-expanded) { opacity: 0; transform: translateX(-100%); pointer-events: none; }
   .timesheet-banner.is-expanded {
     bottom: calc(74px + env(safe-area-inset-bottom));
     right: 12px;
@@ -31478,6 +31488,19 @@ button.crm-status-popover-item { width: 100%; text-align: left; font: inherit; b
 #warehouse .mz-cnt-seg .mz-seg-b { padding: 8px 10px; font-size: 13.5px; }
 #warehouse .mz-cnt-seg .mz-seg-b.is-miss.is-sel { background: var(--mz-bad); color: #fff; }
 #warehouse .mz-cnt-miss { margin-top: 10px; }
+/* Conta comoda (5 dic 2026): − e + grandi, misura diversa, conta ripresa. */
+#warehouse .mz-step { display: inline-flex; align-items: stretch; border: 1px solid var(--ui-line); border-radius: 10px; background: #fff; overflow: hidden; }
+#warehouse .mz-step-b { flex: none; width: 44px; min-height: 44px; border: 0; background: #f1f4ef; color: var(--ui-text); font: inherit; font-size: 22px; font-weight: 700; line-height: 1; cursor: pointer; touch-action: manipulation; }
+#warehouse .mz-step-b:active { background: #dfe8dc; }
+#warehouse .mz-cnt-row .mz-step input { width: 52px; border: 0; border-inline: 1px solid var(--ui-line); border-radius: 0; background: #fff; }
+#warehouse .mz-cnt-row.has-size { flex-wrap: wrap; }
+#warehouse .mz-cnt-sizebtn { display: inline-block; margin-top: 4px; padding: 0; font-size: 13px; font-weight: 600; }
+#warehouse .mz-cnt-size { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding-top: 6px; }
+#warehouse .mz-cnt-size .mz-f-xs input { width: 76px; font-size: 16px; }
+#warehouse .mz-cnt-x { padding-bottom: 10px; color: var(--ui-muted); font-weight: 700; }
+#warehouse .mz-cnt-newsize { align-self: center; height: auto; padding: 6px 10px; }
+#warehouse .mz-cnt-resumed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 10px 12px; border-radius: 10px; background: #e9f2fd; color: #1f4f91; font-size: 13.5px; font-weight: 600; }
+#warehouse .mz-cnt-resumed .mz-link { font-size: 13px; }
 #warehouse .mz-stocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; margin: 16px 0; }
 #warehouse .mz-stock { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 12px 14px 10px; border: 1px solid var(--ui-line-strong); border-left: 6px solid var(--mz-ok); border-radius: 10px; background: #fff; color: inherit; text-decoration: none; }
 #warehouse .mz-stock:hover { background: var(--ui-hover); }
@@ -31658,6 +31681,17 @@ html[lang="en"] #warehouse .mz-mcell.cnt-todo .mz-mcode::after { content: "to co
 #warehouse .mz-jump-go { color: var(--mz-ok); font-size: 13px; font-weight: 700; white-space: nowrap; }
 #warehouse .mz-side-go { display: none; margin-left: 8px; padding: 0; border: 0; background: none; color: var(--mz-ok); font: inherit; text-decoration: underline; cursor: pointer; }
 #warehouse .mz-homeswitch { display: none; }
+/* Telefono (5 dic 2026): cerca e giro di conta in cima alla pagina. */
+#warehouse .mz-quick, #warehouse .mz-quick-jumps { display: none; }
+/* «↓ CSV»: due esportazioni (riepilogo e pezzo per pezzo). */
+#warehouse .wh-csv { position: relative; display: inline-flex; }
+#warehouse .wh-csv-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; display: flex; flex-direction: column; gap: 2px; width: 300px; padding: 6px; border: 1px solid var(--ui-line); border-radius: 12px; background: #fff; box-shadow: 0 12px 32px rgba(20, 40, 25, 0.16); }
+#warehouse .wh-csv-menu[hidden] { display: none; }
+#warehouse .wh-csv-menu button { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 0; border-radius: 8px; background: none; color: var(--ui-text); font: inherit; text-align: left; cursor: pointer; }
+#warehouse .wh-csv-menu button:hover, #warehouse .wh-csv-menu button:focus-visible { background: #f1f4ef; }
+#warehouse .wh-csv-menu b { font-size: 14px; }
+#warehouse .wh-csv-menu small { color: var(--ui-muted); font-size: 12.5px; line-height: 1.35; }
+#warehouse .wh-tab-s { display: none; }
 #warehouse .mz-homeswitch-n { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--mz-warn); color: #fff; font-size: 11px; font-style: normal; line-height: 18px; text-align: center; }
 #warehouse .mz-recent .mz-link { font-size: 13px; }
 #warehouse .mz-log-f .mz-btn small { margin-left: 6px; color: var(--ui-muted); font-size: 11.5px; font-weight: 600; }
@@ -31718,4 +31752,23 @@ html[lang="en"] #warehouse .mz-mcell.cnt-todo .mz-mcode::after { content: "to co
   #warehouse .mz-log-e .mz-log-t { grid-column: 2; }
   #warehouse .mz-jump { grid-template-columns: auto minmax(0, 1fr) auto; }
   #warehouse .mz-jump-d { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
+  /* Prima schermata: cerca e «Conta …» in cima, testata su una riga sola. */
+  #warehouse .mz-quick { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  #warehouse .mz-quick input { width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid #c9d3c6; border-radius: 12px; background: #fff; font-size: 16px; }
+  #warehouse .mz-quick input:focus { border-color: var(--mz-ok); outline: none; box-shadow: 0 0 0 3px var(--mz-ok-soft); }
+  #warehouse .mz-quick .mz-btn { width: 100%; min-height: 48px; font-size: 15.5px; }
+  #warehouse .mz-quick-jumps { display: block; margin: -4px 0 12px; }
+  #warehouse .mz-models > #mz-ms, #warehouse .mz-list-jumps { display: none; }
+  #warehouse:not([data-mz-detail="1"]) .page-header { padding-block: 12px 10px; }
+  #warehouse .page-header .page-header-sub { display: none; }
+  #warehouse.ops-light-page .page-header > .inline-actions { display: flex; flex-wrap: nowrap; gap: 8px; width: 100%; }
+  #warehouse.ops-light-page .page-header > .inline-actions > .btn { flex: none; width: auto; min-width: 0; min-height: 40px; padding: 8px 12px; font-size: 13.5px; }
+  #warehouse.ops-light-page .page-header > .inline-actions > #inventory-jump-button { flex: 1 1 auto; min-width: 0; }
+  #warehouse.ops-light-page .page-header > .inline-actions > .wh-csv { flex: none; width: auto; min-width: 0; }
+  #warehouse.ops-light-page .page-header > .inline-actions > .wh-csv > .btn { width: auto; min-width: 0; min-height: 40px; padding: 8px 12px; font-size: 13.5px; }
+  #warehouse .wh-csv-menu { right: auto; left: -60px; width: min(300px, calc(100vw - 24px)); }
+  #warehouse .wh-tabs { margin-bottom: 14px; }
+  #warehouse .wh-tab { flex: 1 1 0; padding-inline: 8px; text-align: center; }
+  #warehouse .wh-tab-l { display: none; }
+  #warehouse .wh-tab-s { display: inline; }
 }

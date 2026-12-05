@@ -19,8 +19,8 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;800&family=JetBrains+Mono:wght@400&display=swap"
       rel="stylesheet"
     />
-    <link rel="preload" href="./styles.css?v=20261204-inventario-quattro-fix" as="style" />
-    <link rel="stylesheet" href="./styles.css?v=20261204-inventario-quattro-fix" />
+    <link rel="preload" href="./styles.css?v=20261205-inventario-conta-e-telefono" as="style" />
+    <link rel="stylesheet" href="./styles.css?v=20261205-inventario-conta-e-telefono" />
   </head>
   <body>
     <div id="shell-launch" class="shell-launch" aria-hidden="true">
@@ -1148,7 +1148,13 @@
             </div>
             <div class="inline-actions">
               <a class="btn" id="warehouse-suppliers-button" href="#supplier-prices" data-action="open-dashboard-view" data-view="supplier-prices">Fornitori</a>
-              <button class="btn" id="warehouse-export-btn" type="button" title="Esporta CSV inventario">↓ CSV</button>
+              <div class="wh-csv">
+                <button class="btn" id="warehouse-export-btn" type="button" title="Esporta CSV inventario" aria-haspopup="true" aria-expanded="false" aria-controls="warehouse-csv-menu">↓ CSV</button>
+                <div class="wh-csv-menu" id="warehouse-csv-menu" hidden>
+                  <button type="button" data-inventory-csv="summary"><b>Riepilogo per modello</b><small>Una riga per modello: totale, impegnato, disponibile, valore</small></button>
+                  <button type="button" data-inventory-csv="pieces"><b>Inventario pezzo per pezzo</b><small>Per la chiusura dell'anno: campata, misura, mq e valore di ogni pezzo</small></button>
+                </div>
+              </div>
               <button class="btn primary" id="inventory-jump-button" type="button" aria-controls="warehouse-load" aria-expanded="false">+ Carica giacenza</button>
             </div>
           </div>
@@ -1159,8 +1165,8 @@
                lib/magazzino-view.js; «+ Carica giacenza» apre #warehouse-load. -->
           <nav class="wh-tabs" id="warehouse-tabs" aria-label="Sezioni di Inventario">
             <button type="button" class="wh-tab is-active" data-warehouse-tab="magazzino" aria-pressed="true">Magazzino</button>
-            <button type="button" class="wh-tab" data-warehouse-tab="carico" aria-pressed="false">Carico container</button>
-            <button type="button" class="wh-tab" data-warehouse-tab="etichette" aria-pressed="false">Campate ed etichette</button>
+            <button type="button" class="wh-tab" data-warehouse-tab="carico" aria-pressed="false"><span class="wh-tab-l">Carico container</span><span class="wh-tab-s">Carico</span></button>
+            <button type="button" class="wh-tab" data-warehouse-tab="etichette" aria-pressed="false"><span class="wh-tab-l">Campate ed etichette</span><span class="wh-tab-s">Campate</span></button>
           </nav>
 
           <section class="wh-load" id="warehouse-load" hidden>
@@ -1203,6 +1209,12 @@
                   <select class="text-input" name="status">
                     <option value="intero">Intero</option>
                     <option value="residuo">Residuo</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Campata</span>
+                  <select class="text-input" name="location">
+                    <option value="">Senza campata</option>
                   </select>
                 </label>
                 <label class="field field-full">
@@ -2834,7 +2846,7 @@
     </dialog>
 
     <script src="./shipping-tariffs.js"></script>
-    <script src="./vendor/signature_pad.umd.min.js?v=20261204-inventario-quattro-fix" defer></script>
-    <script src="./app.js?v=20261204-inventario-quattro-fix" type="module"></script>
+    <script src="./vendor/signature_pad.umd.min.js?v=20261205-inventario-conta-e-telefono" defer></script>
+    <script src="./app.js?v=20261205-inventario-conta-e-telefono" type="module"></script>
   </body>
 </html>

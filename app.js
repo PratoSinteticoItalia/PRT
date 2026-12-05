@@ -1,15 +1,15 @@
-import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261204-inventario-quattro-fix";
-import { translateItToEn } from "./lib/i18n-en.js?v=20261204-inventario-quattro-fix";
-import { createDomTranslator } from "./lib/i18n-dom.js?v=20261204-inventario-quattro-fix";
+import { validateAbsenceInput } from "./lib/timesheet-absence.js?v=20261205-inventario-conta-e-telefono";
+import { translateItToEn } from "./lib/i18n-en.js?v=20261205-inventario-conta-e-telefono";
+import { createDomTranslator } from "./lib/i18n-dom.js?v=20261205-inventario-conta-e-telefono";
 import {
   isOfflineCacheablePath, offlineCacheKey, newClientRef, outboxBackoffMs, classifyReplayError,
   outboxReadyItems, outboxSummary, kvGet, kvSet, kvClear, outboxAdd, outboxAll, outboxPut, outboxDelete,
-} from "./lib/offline-store.js?v=20261204-inventario-quattro-fix";
-import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261204-inventario-quattro-fix";
-import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261204-inventario-quattro-fix";
-import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261204-inventario-quattro-fix";
-import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261204-inventario-quattro-fix";
-import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261204-inventario-quattro-fix';
+} from "./lib/offline-store.js?v=20261205-inventario-conta-e-telefono";
+import { crewKey as crewRegistryKey, cleanCrewName, normalizeCrewRegistry, findCrewEntry, crewUsageTotal, renameCrewInInstallation } from "./lib/crew-registry.js?v=20261205-inventario-conta-e-telefono";
+import { filterProfitHistory, profitPaymentBalance } from "./lib/profit-history.js?v=20261205-inventario-conta-e-telefono";
+import { mountAccountingWorkspace, showAccountingPane, showAccountingOrders } from "./lib/accounting-workspace.js?v=20261205-inventario-conta-e-telefono";
+import { orderPaymentState } from "./lib/accounting-workspace-data.js?v=20261205-inventario-conta-e-telefono";
+import { normalizeSupplierProduct } from './lib/supplier-product-units.js?v=20261205-inventario-conta-e-telefono';
 // Matematica denaro (residuo, pagamenti, totali) — unica copia in lib/order-money.js,
 // pura e testata (test/order-money.test.js). Vedi Fase 0 hardening.
 import {
@@ -24,9 +24,9 @@ import {
   getOrderNetSubtotal,
   getOpenBalance,
   getCollectedAmount,
-} from "./lib/order-money.js?v=20261204-inventario-quattro-fix";
+} from "./lib/order-money.js?v=20261205-inventario-conta-e-telefono";
 // Derivazione regione dalla città (i clienti lasciano solo la località).
-import { regionForCity } from "./lib/geo.js?v=20261204-inventario-quattro-fix";
+import { regionForCity } from "./lib/geo.js?v=20261205-inventario-conta-e-telefono";
 // "Questo ordine ha ancora bisogno di azione logistica?" — unica copia in
 // lib/shipping-eligibility.js, pura e testata (test/shipping-eligibility.test.js).
 // Estratta per evitare che badge e bacheca tornino a divergere (vedi commento
@@ -45,7 +45,7 @@ import {
   getShippingStageLane,
   orderNeedsShippingAction,
   ddtOrderHasNumber,
-} from "./lib/shipping-eligibility.js?v=20261204-inventario-quattro-fix";
+} from "./lib/shipping-eligibility.js?v=20261205-inventario-conta-e-telefono";
 // Matematica riparto utili pose — unica copia in lib/profit-split.js, pura e
 // testata (test/profit-split.test.js). Vedi nota in cima a quel file.
 import {
@@ -56,7 +56,7 @@ import {
   isProfitSplitExpenseLineBlank,
   addProfitSplitExpenseLine,
   computeProfitSplitScenario as computeProfitSplitScenarioPure,
-} from "./lib/profit-split.js?v=20261204-inventario-quattro-fix";
+} from "./lib/profit-split.js?v=20261205-inventario-conta-e-telefono";
 // Motore di prezzo del preventivo — unica copia PURA e testata in
 // lib/preventivo-pricing.js (test/preventivo-pricing.test.js). Fase 1 della
 // riscrittura nativa del generatore: primitiva IVA unica (applyIva) condivisa tra
@@ -71,15 +71,15 @@ import {
   ACCESSORIES as PREVENTIVO_ACCESSORIES,
   PRODUCTS as PREVENTIVO_PRODUCTS,
   IVA_RATE as PREVENTIVO_IVA_RATE,
-} from "./lib/preventivo-pricing.js?v=20261204-inventario-quattro-fix";
-import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261204-inventario-quattro-fix";
-import { inventoryStockValue } from "./lib/inventory-value.js?v=20261204-inventario-quattro-fix";
-import { createMagazzinoView, magazzinoTabOf, modelRoute } from "./lib/magazzino-view.js?v=20261204-inventario-quattro-fix";
-import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261204-inventario-quattro-fix";
-import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261204-inventario-quattro-fix";
-import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261204-inventario-quattro-fix";
-import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261204-inventario-quattro-fix";
-import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261204-inventario-quattro-fix";
+} from "./lib/preventivo-pricing.js?v=20261205-inventario-conta-e-telefono";
+import { computeQuoteMargin, marginTone, maxTurfDiscountForMargin, DEFAULT_MARGIN_CONFIG } from "./lib/preventivo-margin.js?v=20261205-inventario-conta-e-telefono";
+import { inventoryStockValue } from "./lib/inventory-value.js?v=20261205-inventario-conta-e-telefono";
+import { createMagazzinoView, magazzinoTabOf, modelRoute } from "./lib/magazzino-view.js?v=20261205-inventario-conta-e-telefono";
+import { formatInstallRange, installationDays, lastInstallationDay, normalizeInstallEndDate, shiftInstallationDays } from "./lib/install-days.js?v=20261205-inventario-conta-e-telefono";
+import { ordersByMonth, periodMonths, romeMonthKey, sumBy } from "./lib/analytics.js?v=20261205-inventario-conta-e-telefono";
+import { DAY_STEPS, diaryByDay, formatMinutes, minutesBetween, romeDateKey, siteDayState } from "./lib/job-site-day.js?v=20261205-inventario-conta-e-telefono";
+import { tripsTotals, vanDeadlineStatus, VAN_COST_FIELDS, VAN_DEADLINES } from "./lib/fleet.js?v=20261205-inventario-conta-e-telefono";
+import { barList, columnChart, dataTable, lineChart, monthShort } from "./lib/analytics-charts.js?v=20261205-inventario-conta-e-telefono";
 import {
   DEFAULT_SALES_ASSIGNMENTS,
   getSalesAssignmentOptionLabels,
@@ -87,13 +87,13 @@ import {
   normalizeSalesAssignmentFilterValue,
   normalizeSalesAssignmentKey,
   normalizeSalesAssignmentValue,
-} from "./lib/sales-assignment.js?v=20261204-inventario-quattro-fix";
+} from "./lib/sales-assignment.js?v=20261205-inventario-conta-e-telefono";
 import {
   canAdvanceSurveyStatus,
   describeSurveyForNotification,
   normalizeSurveyRecord,
   SURVEY_STATUS_RANK,
-} from "./lib/surveys.js?v=20261204-inventario-quattro-fix";
+} from "./lib/surveys.js?v=20261205-inventario-conta-e-telefono";
 
 // Prezzi/nome prato editabili + nuovi modelli da Impostazioni → Dati tecnici
 // prodotti: questa è la lista "effettiva" (default + override + modelli
@@ -107,7 +107,7 @@ function getEffectivePreventivoProducts() {
   return mergeCustomProductsPure(applyProductOverridesPure(PREVENTIVO_PRODUCTS, overrides), overrides);
 }
 
-const APP_SHELL_VERSION = "20261204-inventario-quattro-fix";
+const APP_SHELL_VERSION = "20261205-inventario-conta-e-telefono";
 const APP_SHELL_VERSION_STORAGE_KEY = "psi-shell-version";
 const RDF_PORTAL_URL = "https://rdf.spedisci.online/login";
 const crews = ["Alpha", "Beta", "Delta"];
@@ -14020,6 +14020,93 @@ function exportInventoryCSV() {
   showToast(state.lang === "it" ? "CSV inventario scaricato" : "Inventory CSV downloaded", "success");
 }
 
+// Inventario pezzo per pezzo, per la chiusura dell'anno (5 dic 2026): una
+// riga per ogni bobina, residuo o lotto di accessori ancora in magazzino
+// (disponibili e impegnati, non gli usciti), con campata, misura e mq; per
+// l'ufficio anche il costo e il valore. Il valore del modello (stesso calcolo
+// di «Valore in magazzino») è diviso fra i pezzi in proporzione ai mq (o ai
+// pezzi per gli accessori). Punto e virgola e virgola decimale: si apre
+// giusto in Excel in italiano.
+function buildInventoryPiecesRows() {
+  const it = state.lang === "it";
+  const withValue = state.currentUser?.role === "office";
+  const decimals = (value, max = 2) => Number(value || 0).toLocaleString("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: max, useGrouping: false });
+  const money = (value) => Number(value || 0).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
+  const lines = [];
+  for (const group of getInventorySummary()) {
+    const measured = Boolean(group.isMeasured || group.isModel);
+    // Nome fuori catalogo con la misura scritta sul pezzo: per l'inventario
+    // conta quello che c'è davvero, quindi misura e mq si vedono lo stesso.
+    const unknown = !inferCatalogEntry(group.product);
+    const live = group.pieces.filter((piece) => piece.pieceState !== "evaso");
+    if (!live.length) continue;
+    const info = withValue ? getInventoryGroupValue(group) : null;
+    const groupValue = info?.value != null ? Number(info.value) : null;
+    const share = (piece) => (measured ? toNumber(piece.sqm) : Math.max(1, Number(piece.units || 1)));
+    const shareTotal = live.reduce((sum, piece) => sum + share(piece), 0);
+    const rate = info?.perUnit != null ? `${money(info.perUnit)} €/${info.unitLabel === "mq" ? "mq" : (it ? "pz" : "pc")}` : "";
+    for (const piece of live) {
+      const kind = piece.displayPieceType || piece.pieceType;
+      const sized = measured || (unknown && toNumber(piece.width) > 0 && toNumber(piece.length) > 0);
+      const type = !measured && sized ? (it ? "Fuori catalogo" : "Not in catalogue")
+        : !measured ? (it ? "Accessorio" : "Accessory")
+        : kind === "residuo" ? (it ? "Residuo" : "Remnant")
+          : kind === "taglio" ? (it ? "Taglio" : "Cut")
+            : (it ? "Bobina intera" : "Full roll");
+      const committed = piece.pieceState === "impegnato";
+      lines.push({
+        loc: String(piece.location || ""),
+        product: group.product,
+        variant: piece.variant || "",
+        type,
+        width: sized ? toNumber(piece.width) : 0,
+        length: sized ? toNumber(piece.length) : 0,
+        units: Math.max(1, Number(piece.units || 1)),
+        sqm: sized ? (toNumber(piece.sqm) || Math.round(toNumber(piece.width) * toNumber(piece.length) * 100) / 100) : 0,
+        status: committed ? `${it ? "impegnato" : "committed"}${piece.committedOrderNumber ? ` #${String(piece.committedOrderNumber).replace(/^#/, "")}` : ""}` : (it ? "disponibile" : "available"),
+        code: piece.code || "",
+        rate,
+        value: groupValue != null && shareTotal > 0 ? Math.round((groupValue * share(piece) / shareTotal) * 100) / 100 : null,
+        measured: sized,
+      });
+    }
+  }
+  lines.sort((a, b) => (!a.loc) - (!b.loc) || a.loc.localeCompare(b.loc, "it", { numeric: true }) || a.product.localeCompare(b.product, "it") || a.type.localeCompare(b.type, "it") || b.length - a.length);
+  const header = [it ? "Campata" : "Bay", it ? "Prodotto" : "Product", it ? "Variante" : "Variant", it ? "Tipo" : "Type", it ? "Larghezza m" : "Width m", it ? "Lunghezza m" : "Length m", it ? "Pezzi" : "Pieces", "Mq", it ? "Stato" : "Status", it ? "Codice" : "Code"];
+  if (withValue) header.push(it ? "Costo" : "Cost", it ? "Valore €" : "Value €");
+  const rows = [header];
+  for (const line of lines) {
+    const row = [line.loc || (it ? "Senza campata" : "No bay"), line.product, line.variant, line.type, line.measured ? decimals(line.width) : "", line.measured ? decimals(line.length) : "", line.units, line.measured ? decimals(line.sqm) : "", line.status, line.code];
+    if (withValue) row.push(line.rate, line.value != null ? money(line.value) : "");
+    rows.push(row);
+  }
+  const totalSqm = lines.reduce((sum, line) => sum + line.sqm, 0);
+  const totalValue = lines.reduce((sum, line) => sum + (line.value || 0), 0);
+  const missingValue = lines.filter((line) => line.value == null).length;
+  const total = [it ? "TOTALE" : "TOTAL", "", "", "", "", "", lines.reduce((sum, line) => sum + line.units, 0), decimals(totalSqm), "", ""];
+  if (withValue) total.push(missingValue ? (it ? `${missingValue} righe senza costo` : `${missingValue} rows without cost`) : "", money(totalValue));
+  rows.push(total);
+  return { rows, count: lines.length };
+}
+
+function exportInventoryPiecesCSV() {
+  const it = state.lang === "it";
+  const { rows, count } = buildInventoryPiecesRows();
+  if (!count) {
+    showToast(it ? "Non c'è niente in magazzino da esportare." : "Nothing in stock to export.", "warning");
+    return;
+  }
+  const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `inventario-pezzi-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  showToast(it ? `Inventario pezzo per pezzo scaricato (${count} righe).` : `Piece-by-piece inventory downloaded (${count} rows).`, "success");
+}
+
 function renderOrderStepper(order) {
   const warehouseDone = isRoutedToWarehouse(order);
   const installNeeded = order.operations?.installation?.required;
@@ -21120,6 +21207,7 @@ function getMagazzinoView() {
         syncMagazzinoHistory(route, { replace });
       },
       models: magazzinoModels,
+      onLoadStock: (location) => focusInventoryEntryForm({ location }),
     });
   }
   return magazzinoView;
@@ -21284,8 +21372,23 @@ function setInventoryLoadOpen(open) {
   ui.inventoryJumpButton?.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
-function focusInventoryEntryForm() {
+// Campate nel modulo: aperto da una campata («+ Carica qui») la propone già;
+// altrimenti resta l'ultima scelta (5 dic 2026).
+function fillInventoryLocationOptions(preferred = "") {
+  const select = ui.inventoryForm?.location;
+  if (!select) return;
+  const it = state.lang === "it";
+  const list = magazzinoView?.bayList?.() || [];
+  const current = preferred || select.value || "";
+  const known = list.some((bay) => bay.id === current);
+  select.innerHTML = `<option value="">${it ? "Senza campata" : "No bay"}</option>${list.map((bay) => `<option value="${escapeHtml(bay.id)}">${escapeHtml(bay.id)}${bay.desc ? ` · ${escapeHtml(bay.desc)}` : ""}</option>`).join("")}`;
+  select.value = known ? current : "";
+}
+
+function focusInventoryEntryForm({ location = "" } = {}) {
   if (!ui.inventoryForm) return;
+  const route = magazzinoView?.route || "";
+  fillInventoryLocationOptions(typeof location === "string" && location ? location : route.startsWith("c-") ? route.slice(2).toUpperCase() : "");
   setInventoryLoadOpen(true);
   requestAnimationFrame(() => {
     document.getElementById("warehouse-load")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -27514,6 +27617,17 @@ document.addEventListener("click", (ev) => {
       break;
   }
 });
+
+// Sul telefono il pallino si toglie di mezzo mentre si scorre la pagina e
+// torna quando ci si ferma: così non copre quello che si sta leggendo.
+let _tsScrollTimer = 0;
+document.addEventListener("scroll", () => {
+  const banner = document.getElementById("timesheet-banner");
+  if (!banner || banner.classList.contains("is-expanded")) return;
+  banner.classList.add("is-scrolling");
+  window.clearTimeout(_tsScrollTimer);
+  _tsScrollTimer = window.setTimeout(() => banner.classList.remove("is-scrolling"), 800);
+}, { capture: true, passive: true });
 
 // Click su pallino timesheet → espande temporaneamente (sia in turno che fuori)
 // Click fuori dal banner → collapse. Auto-collapse dopo 6s.
@@ -36003,6 +36117,18 @@ async function copyContentLink(url, title = "") {
   showToast(errorMsg, "error");
 }
 
+// Indirizzo cambiato a mano o da un link (voce senza schermata) mentre si è
+// già in Inventario: si apre la schermata scritta dopo #warehouse/ (5 dic 2026).
+function openMagazzinoFromHash() {
+  const [base, rest] = splitLaunchHash(window.location.hash);
+  if (base !== "warehouse") return false;
+  let mz = "home";
+  if (rest) { try { mz = decodeURIComponent(rest); } catch { mz = rest; } }
+  const view = getMagazzinoView();
+  if (view.route !== mz) view.open(mz);
+  return true;
+}
+
 window.addEventListener("popstate", (event) => {
   // Se siamo in drill-down mobile e l'utente preme back fisico/swipe iOS:
   // chiudi il drill-down ma NON fare history.back (siamo già stati spostati dal browser).
@@ -36034,6 +36160,7 @@ window.addEventListener("popstate", (event) => {
     setView("warehouse", { pushHistory: false });
     return;
   }
+  if (!event.state?.view && state.currentView === "warehouse" && openMagazzinoFromHash()) return;
   // Fallback sulla view corrente (non "dashboard" fisso): una history entry
   // può non avere {view} salvato — es. dopo un deep-link ?view=X, la cui entry
   // viene ripulita con replaceState({}, ...) — e in quel caso è più corretto
@@ -36067,7 +36194,10 @@ window.addEventListener("hashchange", () => {
     }
     return;
   }
-  if (view === state.currentView) return;
+  if (view === state.currentView) {
+    if (view === "warehouse") openMagazzinoFromHash();
+    return;
+  }
   setView(view, { pushHistory: false });
 });
 
@@ -36387,6 +36517,7 @@ async function saveInventory(event) {
         status: config.isMeasured ? form.get("status") : "intero",
         variant: variantLabel,
         note: form.get("note"),
+        location: String(form.get("location") || ""),
       }),
     });
     state.inventorySuggestions = {};
@@ -36401,10 +36532,14 @@ async function saveInventory(event) {
     if (savedGroup && !matchesWarehouseInventoryFilter(savedGroup, state.filters.warehouse)) {
       state.filters.warehouse = savedGroup.isModel ? "turf" : "materials";
     }
+    const savedLocation = String(form.get("location") || "");
     ui.inventoryForm.reset();
+    fillInventoryLocationOptions(savedLocation);
     updateInventoryFormUI();
     renderWarehouse();
-    showToast(state.lang === "it" ? "Giacenza aggiunta a magazzino." : "Stock added to warehouse.", "success");
+    showToast(state.lang === "it"
+      ? (savedLocation ? `Giacenza aggiunta in ${savedLocation}.` : "Giacenza aggiunta a magazzino.")
+      : (savedLocation ? `Stock added to ${savedLocation}.` : "Stock added to warehouse."), "success");
     trackUsageEvent("inventory_added", { product });
   } catch (error) {
     console.error("inventory_save_failed", error);
@@ -44105,7 +44240,25 @@ function handleInventorySuggestionSourceChange(event) {
 // pezzo scelto a mano da Spedizioni aggiornerebbe solo il campo a video,
 // non lo stato reale usato da "Registra impegno".
 bindEvent(ui.shippingInventoryAllocation, "change", handleInventorySuggestionSourceChange);
-bindEvent(ui.warehouseExportBtn, "click", () => exportInventoryCSV());
+// «↓ CSV»: riepilogo per modello o inventario pezzo per pezzo (5 dic 2026).
+function setInventoryCsvMenuOpen(open) {
+  const menu = document.getElementById("warehouse-csv-menu");
+  if (menu) menu.hidden = !open;
+  ui.warehouseExportBtn?.setAttribute("aria-expanded", open ? "true" : "false");
+}
+bindEvent(ui.warehouseExportBtn, "click", () => setInventoryCsvMenuOpen(document.getElementById("warehouse-csv-menu")?.hidden !== false));
+document.addEventListener("click", (event) => {
+  const menu = document.getElementById("warehouse-csv-menu");
+  if (!menu || menu.hidden) return;
+  const choice = event.target.closest?.("[data-inventory-csv]");
+  if (choice && menu.contains(choice)) {
+    setInventoryCsvMenuOpen(false);
+    if (choice.dataset.inventoryCsv === "pieces") exportInventoryPiecesCSV(); else exportInventoryCSV();
+    return;
+  }
+  if (!event.target.closest?.(".wh-csv")) setInventoryCsvMenuOpen(false);
+});
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") setInventoryCsvMenuOpen(false); });
 bindEvent(ui.accountingSearch, "input", (event) => {
   state.search.accounting = event.target.value;
   state.accountingPage = 1;
@@ -44285,7 +44438,7 @@ if (ui.inventoryForm) {
   ui.inventoryForm.product?.addEventListener("input", updateInventoryFormUI);
   ui.inventoryForm.variant?.addEventListener("change", updateInventoryFormUI);
 }
-bindEvent(ui.inventoryJumpButton, "click", focusInventoryEntryForm);
+bindEvent(ui.inventoryJumpButton, "click", () => focusInventoryEntryForm());
 bindEvent(document.getElementById("inventory-load-close"), "click", () => setInventoryLoadOpen(false));
 if (ui.shippingForm) {
   ui.shippingForm.addEventListener("submit", saveShipping);
