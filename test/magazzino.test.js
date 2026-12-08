@@ -18,7 +18,7 @@ import {
   RESIDUE_CODE_FIRST,
   snapshotInventory,
 } from "../lib/magazzino.js";
-import { isForSamples, magazzinoTabOf, modelRoute, wallBays, nextFreeLetter, bayGroupOf, wallLayout, LABEL_FORMATS, perSheet, buildLabelsPdf, normalizeResidueCode as viewCode, codeRange, RESIDUE_LABEL_FORMATS } from "../lib/magazzino-view.js";
+import { isForSamples, magazzinoTabOf, modelRoute, wallBays, nextFreeLetter, bayGroupOf, wallLayout, LABEL_FORMATS, perSheet, buildLabelsPdf, normalizeResidueCode as viewCode, codeRange, RESIDUE_LABEL_FORMATS, routeFromScan } from "../lib/magazzino-view.js";
 
 let seq = 0;
 const makePiece = (base) => ({ id: `n${++seq}`, sqm: base.width * base.length, ...base });
@@ -843,4 +843,47 @@ test("registro: le righe si aggiungono al documento, un errore non blocca", asyn
   const broken = createMagazzinoRecorder({ readDoc: async () => { throw new Error("db giù"); }, writeDoc: async () => {} });
   const quiet = console.error; console.error = () => {};
   try { await broken.record(before, store, { mode: "elimina" }); } finally { console.error = quiet; }
+});
+
+test("Inquadra: dal QR alla schermata giusta", () => {
+  assert.equal(routeFromScan("https://portale.pratosinteticoitalia.it/magazzino#c-a1"), "c-A1");
+  assert.equal(routeFromScan("http://localhost:4183/magazzino#c-D2"), "c-D2");
+  assert.equal(routeFromScan("https://portale.pratosinteticoitalia.it/magazzino#r-R10012"), "r-R10012");
+  assert.equal(routeFromScan("https://portale.pratosinteticoitalia.it/magazzino#r-10012"), "r-R10012");
+  assert.equal(routeFromScan("R10003"), "r-R10003");
+  assert.equal(routeFromScan(" r10003 "), "r-R10003");
+  assert.equal(routeFromScan("https://portale.pratosinteticoitalia.it/prova-rotoli#R0101"), "");
+  assert.equal(routeFromScan("https://esempio.it/altro#c-A1"), "");
+  assert.equal(routeFromScan("javascript:alert(1)//magazzino#c-A1"), "");
+  assert.equal(routeFromScan("https://portale.pratosinteticoitalia.it/magazzino#c-A1<img>"), "");
+  assert.equal(routeFromScan(""), "");
+});
+
+test("stato: ordini per il prelievo e residui adatti arrivano dal server", () => {
+  const extras = { orders: [{ id: "o1", n: "3080", who: "Mario Rossi", city: "Bari", lane: "prepare" }], fits: { c: [{ oid: "o2", n: "3090", who: "Anna", w: 2, l: 6 }] } };
+  const state = buildMagazzinoState({ inventory: [roll("c", { length: 12 }), roll("d", { length: 7.5, pieceState: "impegnato", committedOrderId: "o1", committedOrderNumber: "#3080", residueFromPieceId: "z" })], baysDoc: { bays: BAYS }, logDoc: {}, extras });
+  assert.deepEqual(state.orders, extras.orders);
+  assert.deepEqual(state.fits, extras.fits);
+  const cut = state.pieces.find((p) => p.id === "d");
+  assert.equal(cut.oid, "o1");
+  assert.equal(cut.order, "3080");
+  assert.equal(cut.from, "z");
+  const plain = buildMagazzinoState({ inventory: [], baysDoc: { bays: BAYS }, logDoc: {} });
+  assert.deepEqual(plain.orders, []);
+  assert.deepEqual(plain.fits, {});
+});
+
+test("API: se il calcolo degli ordini si rompe il magazzino si apre lo stesso", async () => {
+  let sent = null;
+  const api = createMagazzinoApi({
+    readDoc: async (key, fallback) => fallback, writeDoc: async () => {}, saveInventory: async () => {},
+    storeRevision: () => "1", makePiece: (x) => x, newId: () => "n", productKeyOf: (x) => String(x).toLowerCase(),
+    extras: () => { throw new Error("rotto"); },
+    readBody: async () => ({}), sendJson: (res, status, body) => { sent = { status, body }; },
+  });
+  const url = new URL("http://x/api/magazzino/state");
+  await api({ method: "GET" }, { writeHead() {}, end() {} }, url, { store: { inventory: [roll("a")] }, user: { id: "u", role: "warehouse" } });
+  assert.equal(sent.status, 200);
+  assert.equal(sent.body.pieces.length, 1);
+  assert.deepEqual(sent.body.orders, []);
 });

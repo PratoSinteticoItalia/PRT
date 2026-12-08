@@ -11,7 +11,8 @@ import { computeSupplierLandedCosts, hasSupplierInvoiceCosts, normalizeSupplierI
 import { renderQuoteLinkErrorPage, renderQuotePublicPage } from "./lib/quote-public-page.js";
 import { buildSalesRequestSearchPatterns } from "./lib/sales-search.js";
 import { createProvaRotoliApi } from "./lib/prova-rotoli-qr.js";
-import { createMagazzinoApi, createMagazzinoRecorder, snapshotInventory } from "./lib/magazzino.js";
+import { createMagazzinoApi, createMagazzinoRecorder, snapshotInventory, isMagazzinoPiece, magazzinoPieceType } from "./lib/magazzino.js";
+import { getShippingStageLane, orderNeedsShippingAction } from "./lib/shipping-eligibility.js";
 import { createServer } from "node:http";
 import { mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
 import { createReadStream, existsSync, mkdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -22800,6 +22801,62 @@ const provaRotoliApi = createProvaRotoliApi({
 // Pagina «Magazzino» (/magazzino): campate, carico container e spostamenti sui
 // pezzi veri dell'inventario. Campate e registro movimenti in documenti a parte.
 // Vedi lib/magazzino.js. Le POST passano dal lock globale (handleApi).
+// Inventario, dic 2026. Due aiuti per il magazzino, calcolati qui perché gli
+// ordini stanno solo sul server:
+//  - orders: gli ordini a cui è impegnato qualcosa (cliente, città, fase in
+//    Spedizioni), per la lista di prelievo divisa per campata;
+//  - fits: per ogni residuo disponibile, gli ordini ancora senza materiale
+//    impegnato a cui quel residuo basta (stesso modello, stessa larghezza,
+//    lunghezza sufficiente). Stesse regole di «Calcola proposta».
+// Ricalcolato solo quando cambiano i dati (revisione dello store).
+const magazzinoExtrasMemo = { rev: null, value: null };
+function buildMagazzinoExtras(store = {}) {
+  const rev = getStoreRevision(store);
+  if (rev && magazzinoExtrasMemo.value && magazzinoExtrasMemo.rev === rev) return magazzinoExtrasMemo.value;
+  const allOrders = Array.isArray(store.orders) ? store.orders : [];
+  const inventory = Array.isArray(store.inventory) ? store.inventory : [];
+  const byId = new Map(allOrders.map((order) => [String(order.id), order]));
+  const numberOf = (order) => String(order.orderNumber || "").replace(/^#+/, "").slice(0, 30);
+  const whoOf = (order) => ([order.firstName, order.lastName].filter(Boolean).join(" ").trim() || String(order.billing?.company || "").trim()).slice(0, 60);
+  const committed = new Set(inventory
+    .filter((piece) => piece && piece.pieceState === "impegnato" && piece.committedOrderId)
+    .map((piece) => String(piece.committedOrderId)));
+  const orders = [];
+  for (const id of committed) {
+    const order = byId.get(id);
+    if (!order) continue;
+    orders.push({ id, n: numberOf(order), who: whoOf(order), city: String(order.city || "").slice(0, 40), lane: getShippingStageLane(order) });
+  }
+  const residues = inventory.filter((piece) => isMagazzinoPiece(piece)
+    && String(piece.pieceState || "disponibile") === "disponibile"
+    && magazzinoPieceType(piece) === "residuo");
+  const fits = {};
+  if (residues.length) {
+    const open = allOrders.filter((order) => {
+      if (!orderNeedsShippingAction(order) || committed.has(String(order.id))) return false;
+      const allocations = order.operations?.warehouse?.inventoryAllocations;
+      return !(Array.isArray(allocations) && allocations.some((item) => item.status === "impegnato"));
+    }).slice(0, 200);
+    for (const order of open) {
+      let needs = [];
+      try { needs = buildOrderInventoryRequirements(order, inventory).filter((req) => req.measured && req.length > 0 && req.width > 0); } catch { needs = []; }
+      for (const need of needs) {
+        for (const piece of residues) {
+          if (Math.abs(toNumber(piece.width) - toNumber(need.width)) > 0.01) continue;
+          if (toNumber(piece.length) < toNumber(need.length) - 0.01) continue;
+          if (!inventoryPiecesMatchRequirement(piece, need)) continue;
+          const list = (fits[piece.id] ||= []);
+          if (list.length >= 3 || list.some((x) => x.oid === String(order.id))) continue;
+          list.push({ oid: String(order.id), n: numberOf(order), who: whoOf(order), w: toNumber(need.width), l: toNumber(need.length) });
+        }
+      }
+    }
+  }
+  const value = { orders, fits };
+  magazzinoExtrasMemo.rev = rev;
+  magazzinoExtrasMemo.value = value;
+  return value;
+}
 const magazzinoDocMemo = new Map();
 const magazzinoDocPath = (key) => join(DATA_DIR, `${key}.json`);
 const magazzinoDeps = {
@@ -22826,6 +22883,7 @@ const magazzinoDeps = {
   makePiece: (base) => normalizeInventoryPieceRecord(base),
   newId: () => randomUUID(),
   productKeyOf: (name) => normalizeInventoryProductKey(name),
+  extras: (store) => buildMagazzinoExtras(store),
   readBody: (req) => readBody(req, { maxBytes: 200_000 }),
   sendJson,
 };
